@@ -1,0 +1,98 @@
+{% extends "base.html" %}{% block main %}
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+#tabs button.active{background:#173752;color:white}.line{border-bottom:1px solid #ddd;padding:12px 0}.line:last-child{border:none}
+.line[draggable=true] .handle{cursor:grab;color:#60748a}.line.off{background:#f8f8f6}.line.over{border-top:3px solid #266e72}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.fields label.long{grid-column:1/-1}.fields label{min-width:0}.fields input{font-size:14px}
+#mock{position:sticky;top:12px}#previewNav{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+#mock .block{border-top:1px solid #d6d0c3;padding:12px 0;overflow-wrap:anywhere}#mock .block b{display:block}
+#notice{color:#963628;white-space:pre-wrap}#mock>div{background:#faf7f0;padding:18px}
+@media(max-width:860px){.layout{display:block}#mock{position:static}.fields{grid-template-columns:1fr}}
+</style>
+<div class="bar"><div><small>站点管理　/　当前修订 #{{ state.current_id|default:"—" }}　演练版本 #{{ state.preview_id|default:"—" }}</small><h1>首页与站点导航</h1></div>
+<div class="tools"><button id="save">保存草稿</button><button id="apply" class="primary">应用到本机演练站</button></div></div>
+<p class="muted">拖动行首手柄或用上下箭头排序。保存草稿不会改变演练站。应用后等待本机重新构建，再刷新查看。</p>
+<div id="notice" role="status"></div>
+{% csrf_token %}{{ initial|json_script:"initial" }}
+<div class="layout"><section><nav id="tabs"></nav><div id="rows"></div><button id="add">＋ 新增</button></section>
+<section id="mock"><div><h2>出海合规观察</h2><p id="previewNav"></p><div id="previewHome"></div></div>
+<small>布局预览 · 实际文章按已审状态筛选</small>
+{% if local_demo %}<p><a target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:8193/">打开本机演练站 ↗</a>　<small id="build"></small></p>{% endif %}
+<details><summary>检查公开字段</summary><pre id="contract"></pre></details>
+<details><summary>历史版本 · 载入后另存</summary>
+{% for v in history %}<p><a href="?version={{ v.pk }}">#{{ v.pk }}　{{ v.created|date:"m-d H:i" }}　{% if v.applied %}已应用{% else %}草稿{% endif %}</a></p>{% endfor %}
+</details></section></div>
+<script>
+const by=id=>document.getElementById(id), cfg=JSON.parse(by('initial').textContent);
+const tabs={home:'首页模块',nav:'导航',topics:'专题',tools:'工具目录'};
+const names={articles:'最新文章',topics:'推荐专题',laws:'法规更新 · 第四期',tools:'工具推荐'};
+const labels={limit:'展示条数',pins:'置顶 ID（按顺序，逗号分隔）',label:'名称',href:'链接',id:'标识',title:'标题',description:'简介',icon:'图标文字',category:'分类',url:'工具深链',articles:'文章 ID（逗号分隔）',tools:'工具 ID（逗号分隔）'};
+const schemas={home:['limit','pins'],nav:['label','href'],topics:['id','title','description','articles','tools'],tools:['id','title','icon','category','description','url','articles']};
+let tab='home',from=null,timer,seq=0;
+function el(parent,tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
+async function send(action){
+ const r=await fetch('/site/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('[name=csrfmiddlewaretoken]').value},body:JSON.stringify({config:cfg,action,base:{{ state.current_id|default:0 }}})});
+ if(r.redirected)throw Error('请重新登录');
+ const data=await r.json();if(!r.ok)throw Error(data.error);return data
+}
+function preview(){
+ const ticket=++seq;clearTimeout(timer);timer=setTimeout(async()=>{
+ try{const data=await send('preview');if(ticket!==seq)return;
+ by('notice').textContent='';by('contract').textContent=JSON.stringify(data,null,2);
+ by('previewNav').textContent=data.nav.map(x=>x.label).join('　');
+ const area=by('previewHome');area.replaceChildren();
+ for(const m of data.home){
+  const block=el(area,'div','','block');el(block,'b',names[m.kind]+' · 最多 '+m.limit+' 条');
+  const entries=data[m.kind]||[];
+  const list=[...m.pins.map(id=>entries.find(e=>e.id===id)).filter(Boolean),...entries.filter(e=>!m.pins.includes(e.id))];
+  for(const entry of list.slice(0,m.limit))el(block,'div',entry.title);
+  if(m.kind==='articles')el(block,'small','市场筛选 · 商品筛选')
+ }
+ }catch(e){if(ticket===seq){by('notice').textContent=e.message;by('contract').textContent='';by('previewHome').replaceChildren()}}
+ },160)
+}
+function draw(){
+ const rows=cfg[tab];by('tabs').replaceChildren();by('rows').replaceChildren();by('add').hidden=tab==='home';
+ for(const [id,label] of Object.entries(tabs))el(by('tabs'),'button',label,tab===id?'active':'').onclick=()=>{tab=id;draw()};
+ function move(i,j){if(j<0||j>=rows.length)return;rows.splice(j,0,rows.splice(i,1)[0]);draw()}
+ rows.forEach((row,i)=>{
+  const box=el(by('rows'),'div','','line'+(row.visible?'':' off')),bar=el(box,'div','','bar');
+  const hand=el(bar,'b','⠿　'+(names[row.kind]||row.title||row.label||'新项目'),'handle');
+  box.draggable=true;hand.onmousedown=()=>box.draggable=true;
+  box.ondragstart=e=>{from=i;e.dataTransfer.setData('text/plain',String(i))};box.ondragend=()=>from=null;
+  box.ondragover=e=>{e.preventDefault();box.classList.add('over')};box.ondragleave=()=>box.classList.remove('over');
+  box.ondrop=e=>{e.preventDefault();if(from!==null)move(from,i);from=null};
+  const tools=el(bar,'div','','tools'),show=el(tools,'label','显示 '),check=el(show,'input');
+  check.type='checkbox';check.checked=row.visible;check.onchange=()=>{row.visible=check.checked;draw()};
+  const locked=row.kind==='laws'||row.href==='/laws/';check.disabled=locked;
+  el(tools,'button','↑').onclick=()=>move(i,i-1);el(tools,'button','↓').onclick=()=>move(i,i+1);
+  if(tab!=='home'&&!locked)el(tools,'button','移除').onclick=()=>{if(confirm('从此配置移除？历史版本仍保留。')){rows.splice(i,1);draw()}};
+  if(locked)return;
+  const fields=el(box,'div','','fields');
+  for(const k of schemas[tab]){
+   const label=el(fields,'label',labels[k],['url','description','articles','tools'].includes(k)?'long':'');
+   const input=el(label,'input'),arr=Array.isArray(row[k]);input.value=arr?row[k].join(', '):row[k];
+   input.onmousedown=()=>box.draggable=false;
+   if(k==='limit'){input.type='number';input.min=1;input.max=100}
+   input.oninput=()=>{row[k]=arr?input.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean):k==='limit'?Number(input.value):input.value.trim();preview()}
+  }
+ });preview()
+}
+by('add').onclick=()=>{const item={visible:true};for(const k of schemas[tab])item[k]=['articles','tools'].includes(k)?[]:'';cfg[tab].push(item);draw()};
+for(const action of ['save','apply'])by(action).onclick=async()=>{
+ if(action==='apply'&&!confirm('确认更新本机演练站？此操作不会发布至生产。'))return;
+ try{await send(action);location.href='/site/'}catch(e){by('notice').textContent=e.message}
+};
+draw()
+if(by('build')){
+ async function status(){
+   try{
+     const data=await (await fetch('/site/?status=1')).json();
+     by('build').textContent=data.version?'#'+data.version+' '+data.phase:data.phase;
+     if(data.phase==='构建中'||data.version!=={{ state.preview_id|default:0 }})setTimeout(status,2500);
+   }catch{by('build').textContent='暂时无法查询'}
+ }
+ status()
+}
+</script>{% endblock %}

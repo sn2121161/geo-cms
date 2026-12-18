@@ -1,10 +1,11 @@
 from django.urls import include, path
 from wagtail.admin import urls as admin_urls
 
-from . import editor, views
+from . import editor, views, site_config
 
 urlpatterns = [
     path("", editor.desk),
+    path("site/", site_config.site),
     path("calendar/", editor.calendar),
     path("topic/<int:pk>/", editor.follow_up),
     path("new/", editor.edit),

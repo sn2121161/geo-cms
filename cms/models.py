@@ -94,3 +94,15 @@ class Item(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["batch", "article"], name="one_batch_article")]
+
+
+class SiteVersion(models.Model):
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+    config = models.JSONField()
+    applied = models.BooleanField(default=False)
+
+
+class SiteState(models.Model):
+    current = models.ForeignKey(SiteVersion, null=True, on_delete=models.PROTECT, related_name="+")
+    preview = models.ForeignKey(SiteVersion, null=True, on_delete=models.PROTECT, related_name="+")

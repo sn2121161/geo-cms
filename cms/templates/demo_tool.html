@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>出海合规观察 · 工具演练</title>
+<style>
+body{margin:0;background:#faf7f0;color:#16283f;font:16px/1.8 system-ui}
+main{width:min(90%,680px);margin:5vh auto}nav{display:flex;justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid #16283f;padding-bottom:1em}
+b,h1{font-family:"Songti SC",serif}a{color:#b93a2a}section{background:#fffdf8;padding:1.5em;border:1px solid #ddd5c7}
+label{display:block;padding:.7em 0}input{font:inherit;max-width:100%}output{display:block;margin-top:1em;border-left:4px solid #b93a2a;padding-left:1em}
+</style></head><body><main>
+<nav><b>出海合规观察 · 工具演练</b><a href="http://127.0.0.1:8193/tools/" id="back">← 返回工具目录</a></nav>
+{% if key == 'check' %}<h1>出库核对表</h1><section>
+<label><input type="checkbox"> 核对样品编号</label><label><input type="checkbox"> 检查资料版本</label><label><input type="checkbox"> 确认归档位置</label>
+{% else %}<h1>版本编号生成器</h1><section><label>归档日期　<input type="date" id="date"></label><label>修订次数　<input type="number" min="1" max="999" value="1" id="revision"></label>
+{% endif %}<output aria-live="polite"></output></section><p>仅供本机演练，输入不会上传。</p></main>
+<script>
+const date=document.querySelector('#date'), rev=document.querySelector('#revision');
+if(date)date.value=new Date().toISOString().slice(0,10);
+function update(){document.querySelector('output').textContent=date?
+ (date.value&&rev.value&&rev.validity.valid?date.value.replaceAll('-','')+'-R'+rev.value.padStart(3,'0'):'请选择日期，填写 1 至 999 的整数'):
+ '已完成 '+document.querySelectorAll(':checked').length+' / 3 项'}
+document.addEventListener('input',update);update();
+document.querySelector('#back').onclick=()=>window.gtag?.('event','geo_tool_return',{tool_id:'{{ key }}',placement:'tool'});
+</script></body></html>

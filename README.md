@@ -2,7 +2,7 @@
 
 [![CMS checks](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml/badge.svg)](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml)
 
-[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第二期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
+[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第三期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
 
 ## 本机演示
 
@@ -55,3 +55,19 @@ python manage.py runserver 127.0.0.1:8186 --noreload
 3. 查看待审和退回记录，试用源码、可视化、预览和修订对比。修改后重新送审。在已批准列表选一篇即时模拟合并，另两篇组合预约。在月历拖动改期。批次可模拟部署中断、重试和成功回执。
 4. 生产文章盘点使用新的私有 SQLite 路径 CMS_SQLITE、媒体路径 CMS_MEDIA、CMS_LOCAL=1，取消 PGHOST，先 migrate，再运行 `python manage.py geo_inventory SOURCE REPORT`。SOURCE 必须为可信的只读导出树。重复执行并比较清单。可用 --compare-to 指向另一份一次性副本，核对重新构建的 dist。禁止向演示库导入真实数据。
 5. 发布接口和配套 PR 检查见 [跨仓契约](integration/README.md)。模拟回执不代表生产状态。此版本不执行生产切换。
+
+## 第三期站点编排
+
+管理员登录后进入「站点管理」。拖动或用箭头调整导航和首页顺序，按文章、专题、工具 ID 设置关联与置顶。历史版本可载入后另存。保存草稿与应用到演练站分开，法规项等第四期启用。
+
+本机独立环境先更新依赖和执行迁移，使用含第三期前端的可信 geo 检出目录。下列初始化只需一次，已存在的演练目录不会被覆盖。
+
+```sh
+python manage.py prepare_site_demo ../geo
+(cd .local/showcase && npm ci)
+python manage.py site_demo
+```
+
+使用 Node 22.12 以上版本。首次应用配置后访问 [本机演练站](http://127.0.0.1:8193/)。使用 demo-1 至 demo-3 关联三个合成文章，工具路径 check/ 和 record/ 分别对应本机核对表和编号生成器。演练服务将指定工具域映射至 localhost:8194，其他深链需单独准备对应工具。构建失败时保留进程内上一版。停止该命令会同时关闭两个本机端口。
+
+`python manage.py site_snapshot --sample` 查看示例，去掉 --sample 只输出已应用的配置。参阅[跨仓约定](integration/site-v1.md)。本阶段不会自动写入 geo 工作区或调用生产部署。
