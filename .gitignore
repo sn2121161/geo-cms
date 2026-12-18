@@ -1,0 +1,21 @@
+.env*
+.local/
+*.sqlite3*
+__pycache__/
+*.py[cod]
+*.log
+*.sql*
+*.dump
+*.pem
+*.key
+*.tar*
+*.zip
+media/
+staticfiles/
+backups/
+.DS_Store
+.venv/
+
+# Local review materials
+/docs/
+/AGENTS.md

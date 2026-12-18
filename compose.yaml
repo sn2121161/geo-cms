@@ -1,0 +1,49 @@
+name: geo-cms
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: geocms
+      POSTGRES_USER: geocms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=24"]
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [private]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "geocms"]
+      interval: 5s
+      retries: 12
+    logging: &logging
+      driver: local
+      options: {max-size: "5m", max-file: "3"}
+  web:
+    build: .
+    environment:
+      CMS_SECRET: ${CMS_SECRET:?required}
+      CMS_OTP_KEY: ${CMS_OTP_KEY:?required}
+      CMS_HOST: ${CMS_HOST:-localhost}
+      CMS_LOCAL: ${CMS_LOCAL:-0}
+      CMS_ALLOW_TEAM: ${CMS_ALLOW_TEAM:-0}
+      PGHOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:8186:8000"]
+    networks: [private, edge]
+    volumes: [uploads:/app/media]
+    read_only: true
+    tmpfs: [/tmp:size=32m]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: *logging
+networks:
+  private:
+    internal: true
+  edge: {}
+volumes:
+  database: {}
+  uploads: {}

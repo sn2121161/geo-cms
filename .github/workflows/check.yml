@@ -1,0 +1,35 @@
+name: CMS checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate disposable settings
+        run: |
+          umask 077
+          {
+            echo CMS_LOCAL=1
+            echo CMS_SECRET=$(openssl rand -hex 48)
+            echo CMS_OTP_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
+            echo POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          } > .env
+      - name: Build and test
+        run: |
+          docker compose build
+          docker compose run --rm web python manage.py migrate --noinput
+          docker compose run --rm web python manage.py makemigrations --check --dry-run
+          docker compose run --rm web python manage.py test cms
+          docker compose up -d
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 2 http://127.0.0.1:8186/login/ | grep -q '登录工作台'
+          docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
+      - name: Restore an empty schema in a separate disposable database
+        run: |
+          docker compose exec -T db createdb -U geocms drill
+          docker compose exec -T db pg_dump -U geocms -Fc geocms | docker compose exec -T db pg_restore -U geocms --exit-on-error -d drill
+          docker compose exec -T db psql -U geocms -d drill -Atc "SELECT count(*) FROM cms_device" | grep -x 0

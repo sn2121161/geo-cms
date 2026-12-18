@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!manage.py
+!cms/
+!cms/**/*.py
+!cms/templates/*.html
+**/__pycache__/

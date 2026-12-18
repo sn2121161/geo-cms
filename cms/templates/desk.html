@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出海合规观察 · 内容运营中心</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7f0;color:#16283f;font:16px/1.7 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{background:#16283f;color:white;padding:18px 6%}header b,h1,h2{font-family:Songti SC,serif}
+header b{font-size:21px}main{width:min(88%,850px);margin:7vh auto}article{background:white;border:1px solid #ddd8cd;padding:clamp(18px,4vw,40px);margin:2rem auto}
+.auth{max-width:430px;border-top:4px solid #b93a2a}input,button{font:inherit;padding:9px 16px;border:1px solid #b5bcc4;border-radius:4px}
+input,.auth button{width:100%;margin:6px 0 18px}button{background:#16283f;color:white;cursor:pointer}button:hover{background:#334966}
+a{color:inherit}small{letter-spacing:.12em}strong{color:#b93a2a}img{display:block;width:220px;max-width:100%;margin:auto}
+.row{border-top:1px solid #eee;padding:14px 0}p{color:#526174}h1{margin:8px 0 20px}nav{justify-content:flex-start}
+</style>
+<header><b>出海合规观察</b><small>内容运营中心</small>
+{% if user.is_authenticated %}<form method="post" action="/logout/">{% csrf_token %}{{ user.username }}　<button>退出</button></form>{% endif %}</header>
+<main>
+{% if stage == "login" or stage == "verify" %}
+<article class="auth"><form method="post">{% csrf_token %}
+{% if stage == "login" %}
+<small>01 / 02</small><h1>登录工作台</h1>
+<label>账号<input name="username" autocomplete="username" required autofocus></label>
+<label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+{% if error %}<p role="alert"><strong>账号、密码或访问权限有误</strong></p>{% endif %}
+<button>下一步</button>
+{% else %}
+<small>02 / 02</small><h1>{% if qr %}绑定身份验证器{% else %}验证身份{% endif %}</h1>
+{% if qr %}<p>用身份验证器扫描二维码，请勿分享或截图。</p><img alt="设备绑定二维码" src="data:image/png;base64,{{ qr }}">{% endif %}
+<label>六位动态码<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required autofocus></label>
+{% if error %}<p role="alert"><strong>动态码无效或已用，请校准时间并等待新码。</strong></p>{% endif %}
+<button>进入工作台</button><a href="/login/">重新登录</a>
+{% endif %}</form></article>
+{% elif stage == "audit" %}
+<a href="/">← 工作台</a><h1>最近 100 条安全事件</h1>
+{% for event in events %}<div class="row"><time>{{ event.created|date:"Y-m-d H:i:s" }}</time><span>账号编号 {{ event.actor|default:"—" }}</span><b>{{ event.action }}</b></div>{% endfor %}
+{% else %}
+<small>{% now "Y 年 m 月 d 日" %} · 北京时间</small><h1>我的工作台</h1>
+{% if user.is_superuser %}<nav><a href="/admin/">Wagtail 管理</a><a href="/audit/">安全审计</a></nav>{% endif %}
+<article><h2>栏目审核演练</h2><p>仅使用合成样例。操作会计入审计，不会发布到主站。</p>
+{% if passed %}<strong>{{ passed }} · 模拟审核通过</strong>{% endif %}
+{% for key,title in sections.items %}<form class="row" method="post" action="/review/{{ key }}/">{% csrf_token %}<b>{{ title }}</b>样例 · 园林设备资料核对<button>模拟通过</button></form>{% empty %}暂无授权审核栏目{% endfor %}</article>
+<p>待审、今日排期、发布失败及法规复核尚未接入。</p>
+{% endif %}</main></html>
