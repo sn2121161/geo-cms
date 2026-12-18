@@ -15,6 +15,7 @@ from .models import Event, Job, Transfer, Worker
 from .views import limited
 
 
+@transaction.atomic
 def issue(worker):
     disable(worker)
     code = secrets.token_urlsafe(24)
@@ -25,6 +26,7 @@ def issue(worker):
     return f"{worker.pk}.{code}"
 
 
+@transaction.atomic
 def disable(worker):
     worker.digest = worker.pairing = worker.destination = ""
     worker.seen = None
