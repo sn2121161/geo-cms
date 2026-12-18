@@ -2,7 +2,7 @@
 
 [![CMS checks](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml/badge.svg)](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml)
 
-[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第五期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
+[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第六期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
 
 ## 本机演示
 
@@ -110,3 +110,22 @@ Codex、Antigravity 和 ZCode 分别保留 codex、agy 和 zcode 工具名。doc
 3. 压缩归档采用 ZIP 存储格式，不另加密，保存在本人专属的 ~/Library/Application Support/geo-worker/backups 下。不要同步、提交或共享。中断时检查 .partial 和后台状态，人工发起新请求。外部密钥由本人另行保管。
 
 使用 `./geo-worker verify --file 文件路径` 复查清单，并与后台保存的整包 SHA-256 比较。只在断网隔离目标使用同版代码和依赖，关闭调度、通知和发布。在空目录解包，恢复 media，SQLite 使用空库导入 database.sql，PostgreSQL 使用同版本或兼容的 pg_restore --exit-on-error 恢复 database.dump 到新库。单独提供密钥，清理登录会话、设备授权和进行中的任务。对照文章版本、专题、法规证据、媒体和发布记录，验证双因素登录与 Markdown 导出。生产恢复、对外连接和切换均需另行授权。
+
+## 第六期 · 运营与通知
+
+在隔离环境执行迁移。已有演示管理员的本机库可运行 `python manage.py demo_operations`，打开[合成仪表盘](http://127.0.0.1:8186/operations/?demo=1)。模拟重试只更新合成投递。重复初始化会重置模拟失败项。[运营概览](http://127.0.0.1:8186/operations/)只向管理员展示非演示采样、报告与渠道配置。[我的通知](http://127.0.0.1:8186/inbox/)按收件人和当前授权过滤。
+
+```sh
+python manage.py migrate
+python manage.py operations
+python manage.py operations --report
+```
+
+单次命令默认采样本机资源、检查到期专题和异常投递，不执行发布。使用 --watch 时每五分钟采样资源，其余指定来源每六小时采集。发布仍由独立的 process_releases 优先处理。运营进程不代替发布、法规检查或安全清理命令。非必要时不启动常驻采集。使用 prune_security 按 30 天保留周期清理通知与投递明细，原始访问日志由来源主机另行轮转。
+
+- 通过 --sources 显式选择 host、access、tls、ga4、search。访问日志和 Google 来源可用 --day YYYY-MM-DD 单次补采。默认访问日志取前一天，Google 回查前三天，按来源与日期去重。同日失败保留上次有效值和时间，缺失不补零。GA4 按属性时间，搜索按来源报告日，日志按北京时间，跨来源不相加。
+- 采集进程只注入授权范围内的参数。CMS_ACCESS_FILE 指向只读 Apache Combined 日志，按行统计请求、404、5xx 和基于 User-Agent 的爬虫估算。不得将原始日志放入代码目录。CMS_TLS_HOST 指定单个授权的 HTTPS 主机，按实际握手校验证书。CMS_GA4_PROPERTY、CMS_GA4_TOKEN 和 CMS_GSC_SITE、CMS_GSC_TOKEN 分别用于 [GA4 Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) 和 [Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)。使用独立只读访问令牌，续期由外部凭据管理负责。热门稿件只记录匹配文章的编号和浏览量。
+- 容量报告按最近 7 或 30 天提供覆盖天数、采样次数、资源极值、来源状态和队列峰值。进程只能看到所在环境的资源，宿主机、容器和数据库卷应分别核对。磁盘低于 5 GiB 预警，3 GiB 为素材、原件及本地演练构建和导入的保留线。内存低于 1 GiB、证书剩余不超过 14 天、法规原件达到 90% 或发布逾期五分钟会触发提醒。
+- 后台通知随业务事务写入。待审发给管理员及有栏目权限的审核员，审核结果发修订作者，法规变化发上一版审核人，高影响变更另通知审核组，故障交管理员。未确定负责人时由管理员处理。只发对象编号、固定原因及后台入口，禁止把原文、批注、访问记录或异常正文传给外部渠道。
+- 本机模式禁止外发。在另行获准的环境中，管理员按事件勾选渠道，独立发送进程需同时显式使用 --send 和对应的授权开关。邮件需要 CMS_ENABLE_EMAIL=1、CMS_SMTP_HOST、CMS_SMTP_PORT（默认 587）、CMS_SMTP_USER、CMS_SMTP_PASSWORD、CMS_MAIL_FROM，使用 STARTTLS 和收件人已核验地址。飞书需要 CMS_ENABLE_FEISHU=1、CMS_FEISHU_ROUTES，后者为按收件人编号索引、包含 hook 与 secret 的私有 JSON 映射，仅允许本人授权的机器人目标。未授权不配置，凭据不能提交。启用前逐条检查历史待投递项。
+- 消息回执表示渠道接受请求。失败项由管理员独立重试，回执未知时先核实是否送达。重试不触发业务操作。停用时先停止发送进程并撤销通道授权。Compose 默认不会挂载外部密钥、日志或启动采集与投递。

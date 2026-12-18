@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% block main %}
+<style>
+.sources,.numbers{display:grid;gap:14px}.sources{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}.sources section{margin:0}.sources .host{grid-column:1/-1}
+.numbers{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin:16px 0}.numbers b{display:block;font:26px/1.4 Georgia;font-variant-numeric:tabular-nums}
+.trend{height:150px;display:flex;align-items:end;gap:5px;border-bottom:1px solid #d5dcd9;background:repeating-linear-gradient(to top,#edf0ee 0 1px,transparent 1px 37px)}
+.trend i{flex:1;background:#297369;border-radius:3px 3px 0 0;min-height:2px;position:relative}.trend .gap{background:transparent;min-height:0;border-top:2px dotted #ad7941}
+.trend i:hover,.trend i:focus{background:#133952}.trend i:is(:focus,:hover):after{content:attr(aria-label);background:#132940;color:white;position:absolute;bottom:100%;right:0;padding:4px 8px;white-space:nowrap;z-index:1;font:13px system-ui}.trend i:nth-child(-n+5):after{left:0;right:auto}
+@media(max-width:760px){.sources{display:block}.sources section{margin-top:12px}.numbers{grid-template-columns:1fr 1fr}.trend{gap:3px}}
+</style>
+<div class="bar"><div><small>{{ report.start }} 至 {{ report.end }} · 北京时间</small><h1>运营概览</h1></div>
+<nav><a class="btn {% if days == 7 %}primary{% endif %}" href="?days=7{% if sample %}&demo=1{% endif %}">近 7 天</a>
+<a class="btn {% if days == 30 %}primary{% endif %}" href="?days=30{% if sample %}&demo=1{% endif %}">近 30 天</a>
+<a href="#capacity">容量报告</a><a href="#deliveries">通知投递</a></nav></div>
+{% if sample %}<p class="pill warn">合成演示 · 所有数字和投递均为模拟，重试不会联系外部服务。　<a href="/operations/">退出演示</a></p>
+{% elif local %}<p class="pill">本机隔离环境 · 对外投递已关闭。　<a href="?demo=1">查看合成演示</a></p>{% endif %}
+<section><div class="bar"><h2>每日浏览量 · GA4</h2><small>悬停或聚焦查看数值，虚线表示缺少数据</small></div>
+<div class="trend">{% for day,value,height in trend %}<i tabindex="0" aria-label="{{ day|date:'m-d' }} · {{ value|default_if_none:'未知' }}" {% if height == None %}class="gap"{% else %}style="height:{{ height }}%"{% endif %}></i>{% endfor %}</div>
+<div class="bar muted"><span>{{ report.start }}</span><span>{{ report.end }}</span></div></section>
+<div class="sources">
+{% for p in panels %}<section class="{{ p.source }}"><div class="bar"><h2>{{ p.title }}</h2><span class="pill {% if p.status != '正常' %}warn{% endif %}">{{ p.status }}</span></div>
+<small>最近采集 {{ p.collected|date:"m-d H:i"|default:"—" }}{% if p.valid %} · 以下为 {{ p.valid.day|date:"m-d" }} 的有效数据，取得于 {{ p.valid.succeeded|date:"m-d H:i" }}{% endif %}</small>
+<div class="numbers">{% for label,value in p.fields %}<div><small>{{ label }}</small><b>{{ value|default_if_none:"—" }}</b></div>{% endfor %}</div>
+{% if p.source == 'ga4' %}<small>按属性时区统计，活跃用户不跨日相加。热门文章取浏览量前 100 条路径中匹配的稿件。</small>
+{% for a,n in p.popular %}<div class="row"><a class="grow" href="/article/{{ a.pk }}/">{{ a.data.meta.title }}</a>{{ n }}</div>{% empty %}<p class="muted">暂无匹配文章</p>{% endfor %}
+{% elif p.source == 'access' %}<small>按北京时间聚合请求。爬虫按 User-Agent 估算，不能据此推算真实访客。</small>
+{% elif p.source == 'search' %}<small>使用来源报告日的网页搜索最终数据，近期数据可能延迟。</small>
+{% elif p.source == 'host' %}<small>采集端可见资源。磁盘不足 5 GiB 或可用内存不足 1 GiB 时预警。法规原件上限 10 GB。</small>
+{% else %}<small>仅验证已配置主机的 HTTPS 证书。剩余 14 天及以下预警。</small>{% endif %}</section>{% endfor %}</div>
+<section id="capacity"><div class="bar"><h2>容量与队列报告</h2><a class="btn" href="?days={{ days }}&format=json{% if sample %}&demo=1{% endif %}">下载 JSON</a></div>
+<p>覆盖 {{ report.observed }} / {{ days }} 天，共 {{ report.samples }} 次资源采样。{% if report.observed < days %}观测期不足，缺失日期未补零。{% endif %}</p>
+<div class="numbers"><div><small>最低磁盘 GiB</small><b>{{ report.disk|default_if_none:"—" }}</b></div>
+<div><small>最低内存 MiB</small><b>{{ report.memory|default_if_none:"—" }}</b></div>
+<div><small>最高负载</small><b>{{ report.load|default_if_none:"—" }}</b></div>
+<div><small>到期发布峰值</small><b>{{ report.due|default_if_none:"—" }}</b></div>
+<div><small>最长逾期 (秒)</small><b>{{ report.overdue|default_if_none:"—" }}</b></div>
+<div><small>AI 排队峰值</small><b>{{ report.waiting|default_if_none:"—" }}</b></div>
+<div><small>通知积压峰值</small><b>{{ report.messages|default_if_none:"—" }}</b></div></div>
+<small>峰值仅反映采样时刻。先核对持续积压、领取索引和资源余量，再决定是否扩容。</small></section>
+<section id="deliveries"><div class="bar"><h2>通知投递</h2><a href="/inbox/">我的通知 →</a></div>
+<small>重试只处理所选通知。回执不明时请先确认对方未收到。</small>
+{% for d in deliveries %}<div class="row"><span class="grow">{{ d.notice.kind }} · {{ d.notice.subject }}<br><small>#{{ d.pk }} · 收件人 #{{ d.notice.recipient_id }} · {{ d.updated|date:"m-d H:i" }} · {{ d.attempts }} 次</small></span>
+<span>{% if d.channel == 'email' %}邮件{% else %}飞书{% endif %}</span><span class="pill">{{ d.state }}</span>
+{% if d.error %}<small class="danger">{{ d.error }}</small>{% endif %}
+{% if d.state == '失败' or d.state == '待核对' %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ d.pk }}"><input type="hidden" name="attempt" value="{{ d.attempts }}"><button name="action" value="retry">{% if sample %}模拟重试{% else %}已核对，重新排队{% endif %}</button></form>{% endif %}</div>
+{% empty %}<p>暂无投递记录</p>{% endfor %}</section>
+{% if not sample %}<section><h2>通知渠道</h2><p class="muted">后台通知始终开启。勾选仅对新事件生效，外部投递还需要独立授权和发送进程。</p>
+<form method="post">{% csrf_token %}{% for kind,rule in rules %}<div class="row"><span class="grow">{{ kind }}</span>
+<label><input type="checkbox" name="email" value="{{ kind }}" {% if rule.email %}checked{% endif %}>邮件</label>
+<label><input type="checkbox" name="feishu" value="{{ kind }}" {% if rule.feishu %}checked{% endif %}>飞书</label></div>{% endfor %}
+<button class="primary" name="action" value="channels">保存渠道</button></form></section>{% endif %}
+{% endblock %}

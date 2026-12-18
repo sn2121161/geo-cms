@@ -20,6 +20,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, source, report, compare_to, **options):
+        from django.conf import settings
+        from cms.evidence import guard_disk
+        guard_disk(settings.BASE_DIR)
         root = source / "src/content/articles"
         rows = []
         visible = set()

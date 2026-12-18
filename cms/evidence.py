@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import F, Max, Sum
 from django.utils import timezone
 
+from .notices import notify
 from .models import Evidence, EvidenceQuota, Law, LawCheck, LawLink, LawVersion
 
 CAP = 10_000_000_000
@@ -35,7 +36,11 @@ def usage():
 def guard_size(size):
     if not 0 < size <= min(CAP, MAX_FILE):
         raise ValueError("原件为空或超过单件上限")
-    if shutil.disk_usage(settings.BASE_DIR).free < RESERVE + size:
+    guard_disk(settings.BASE_DIR, size)
+
+
+def guard_disk(path, size=0):
+    if shutil.disk_usage(path).free < RESERVE + size:
         raise ValueError("磁盘剩余空间不足")
 
 
@@ -173,6 +178,8 @@ def ingest(law, raw, url, source_time="", transcript="", impact="中", task_key=
                                         url=url, source_time=source_time, impact=impact)
         index_text(new)
         if old:
+            notify(f"law:{new.pk}", "高影响法规" if impact == "高" else "法规变更",
+                   f"法规 #{law.pk} · 正文变化，需复核", f"/laws/{law.pk}/", owner=None if impact == "高" else old.reviewer)
             previous = law.versions.filter(decision="已批准").first() or old
             LawLink.objects.bulk_create([LawLink(version=new, article_id=x.article_id, clause=x.clause)
                                          for x in previous.links.all()])
@@ -185,7 +192,10 @@ def check(law, task_key=None):
         raw, url, stamp = fetch(law.source)
         return ingest(law, raw, url, stamp, task_key=task_key)
     except (OSError, ValueError, KeyError, urllib3.exceptions.HTTPError):
-        return LawCheck.objects.create(law=law, result="下载或解析失败，需人工检查", task_key=task_key)
+        with transaction.atomic():
+            row = LawCheck.objects.create(law=law, result="下载或解析失败，需人工检查", task_key=task_key)
+            notify(f"check:{row.pk}", "采集异常", f"法规 #{law.pk} · 下载或解析失败", f"/laws/{law.pk}/")
+            return row
 
 
 def poll_sources():

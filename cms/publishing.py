@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .contract import CATEGORIES, references, render, sha, validate
+from .notices import notify
 from .models import Article, Asset, Decision, Event, Item, Release
 
 CLOSED = ("已取消", "已失效", "演练完成")
@@ -48,10 +49,14 @@ def decide(user, pk, version, action, note=""):
         article.status = "已批准" if action == "通过" else "已退回"
     else:
         raise ValueError("操作与当前状态不符")
-    Decision.objects.create(actor=user, revision=article.latest_revision,
+    decision = Decision.objects.create(actor=user, revision=article.latest_revision,
                             digest=snapshot(article), result=action, note=note)
     article.save(update_fields=["status"])
     Event.objects.create(actor=user.pk, action=f"{action}修订 {version}")
+    kind = "文章待审" if action == "提交" else "审核结果"
+    notify(f"decision:{decision.pk}", kind, f"稿件 #{article.pk} · 修订 {version} · {article.status}",
+           f"/article/{article.pk}/", article.category,
+           owner=None if action == "提交" else article.latest_revision.user)
 
 
 def manifest(article, decision):
@@ -143,7 +148,8 @@ def failure(batch, message, temporary=False):
         batch.retry_at = timezone.now() + timedelta(minutes=(1, 5, 15)[batch.attempt])
         batch.attempt += 1
     batch.state = "部署失败" if batch.merged else "检查失败"
-    Event.objects.create(actor=batch.actor_id, action=f"批次 {batch.pk} {batch.state}")
+    event = Event.objects.create(actor=batch.actor_id, action=f"批次 {batch.pk} {batch.state}")
+    notify(f"release:{event.pk}", "发布异常", f"批次 #{batch.pk} · {batch.state}", f"/#batch-{batch.pk}")
     batch.save()
 
 
@@ -200,7 +206,9 @@ def advance(pk, action="tick", user=None, expected="", due=None):
     else:
         raise ValueError("批次状态或时间不符")
     batch.save()
-    Event.objects.create(actor=user.pk if user else batch.actor_id, action=f"批次 {pk} {batch.state}")
+    event = Event.objects.create(actor=user.pk if user else batch.actor_id, action=f"批次 {pk} {batch.state}")
+    if batch.state in ("已失效", "待重新确认"):
+        notify(f"release:{event.pk}", "发布异常", f"批次 #{pk} · {batch.state}", f"/#batch-{pk}")
     return batch
 
 

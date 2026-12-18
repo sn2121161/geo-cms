@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .contract import sha, validate
+from .notices import notify
 from .models import Article, Event, Job, Role, Workflow
 from .publishing import decide
 
@@ -65,6 +66,7 @@ def pause(job, reason, state="待核对"):
     job.save()
     Workflow.objects.filter(pk=job.flow_id).update(state=state)
     Event.objects.create(action=f"任务 {job.pk} {reason}")
+    notify(f"job:{job.pk}", "任务暂停", f"任务 #{job.pk} · {reason}", f"/ai/{job.flow_id}/")
 
 
 @transaction.atomic

@@ -269,3 +269,49 @@ class Transfer(models.Model):
             models.UniqueConstraint(fields=["worker"], condition=models.Q(state__in=["待领取", "传输", "待校验"]),
                                     name="one_transfer"),
         ]
+
+
+class MetricDaily(models.Model):
+    source = models.CharField(max_length=20)
+    day = models.DateField(db_index=True)
+    sample = models.BooleanField(default=False)
+    status = models.CharField(max_length=20)
+    values = models.JSONField(default=dict)
+    collected = models.DateTimeField(default=timezone.now)
+    succeeded = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["source", "day", "sample"], name="daily_source")]
+
+
+class ChannelRule(models.Model):
+    kind = models.CharField(max_length=20, primary_key=True)
+    email = models.BooleanField(default=False)
+    feishu = models.BooleanField(default=False)
+
+
+class Notice(models.Model):
+    key = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20)
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE)
+    category = models.CharField(max_length=20, blank=True)
+    subject = models.CharField(max_length=100)
+    path = models.CharField(max_length=160)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    seen = models.BooleanField(default=False)
+    sample = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["key", "recipient"], name="unique_recipient_event")]
+
+
+class Delivery(models.Model):
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE, related_name="deliveries")
+    channel = models.CharField(max_length=10)
+    state = models.CharField(default="待投递", max_length=16, db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    updated = models.DateTimeField(default=timezone.now)
+    error = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notice", "channel"], name="unique_delivery")]

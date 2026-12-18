@@ -229,6 +229,8 @@ def upload(request):
     alt, rights = (request.POST.get(k, "").strip() for k in ("alt", "rights"))
     if not f or f.size > 8*1024*1024 or not alt or not rights or max(len(alt), len(rights)) > 200:
         raise ValueError("请选择 8 MiB 以内的 PNG，填写替代文字及权利来源")
+    from .evidence import guard_size
+    guard_size(f.size)
     try:
         image = Image.open(f, formats=["PNG"])
         if image.width * image.height > 16000000 or image.is_animated:

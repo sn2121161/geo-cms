@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block main %}
+<div class="bar"><h1>我的通知</h1>{% if user.is_superuser %}<a href="/operations/#deliveries">查看投递记录</a>{% endif %}</div>
+<section>{% for n in items %}<form class="row" method="post">{% csrf_token %}
+<span class="pill {% if not n.seen %}warn{% endif %}">{% if n.seen %}已读{% else %}未读{% endif %}</span>
+<span class="grow">{{ n.kind }} · {{ n.subject }}<br><small>{{ n.created|date:"Y-m-d H:i" }}{% if n.sample %} · 合成演示{% endif %}</small></span>
+<button name="id" value="{{ n.pk }}">查看</button></form>{% empty %}暂无通知{% endfor %}</section>
+{% endblock %}

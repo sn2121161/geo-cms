@@ -12,8 +12,9 @@ class Command(BaseCommand):
         now = timezone.now()
         Attempt.objects.filter(until__lte=now).delete()
         Event.objects.filter(created__lte=now - timedelta(days=30)).delete()
-        from cms.models import Transfer, Workflow
+        from cms.models import Notice, Transfer, Workflow
         cutoff = now - timedelta(days=30)
+        Notice.objects.filter(created__lte=cutoff).delete()
         Transfer.objects.filter(created__lte=cutoff).delete()
         Workflow.objects.filter(created__lte=cutoff, state__in=["已送审", "结束"]).delete()
         call_command("clearsessions")

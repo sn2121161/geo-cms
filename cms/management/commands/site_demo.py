@@ -23,6 +23,8 @@ ROOT = settings.BASE_DIR / ".local/showcase"
 
 
 def build(version, laws):
+    from cms.evidence import guard_disk
+    guard_disk(ROOT)
     data = snapshot(version.config)
     target = ROOT / "src/data/geo/site.json"
     target.with_name("laws.json").write_text(json.dumps(laws, ensure_ascii=False))

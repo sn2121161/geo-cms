@@ -3,11 +3,14 @@ from wagtail.admin import urls as admin_urls
 
 from .machines import machine
 from .center import center
+from .operations import dashboard, inbox
 from . import editor, views, site_config, laws
 
 urlpatterns = [
     path("", editor.desk),
     path("ai/", center),
+    path("operations/", dashboard),
+    path("inbox/", inbox),
     path("ai/<int:pk>/", center),
     *[path("api/v1/" + route, machine, {"action": route.split("/")[-1]}) for route in (
         "pair", "status", "offline", "jobs/claim", "jobs/<int:pk>/heartbeat", "jobs/<int:pk>/result",
