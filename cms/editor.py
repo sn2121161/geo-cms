@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from PIL import Image
 
 from .contract import CATEGORIES, MD, SLUG, preview, sha
-from .models import Article, Asset, Decision, Release, Topic
+from .models import LawVersion, Article, Asset, Decision, Release, Topic
 from .publishing import advance, authorize, categories, decide, plan
 
 
@@ -124,6 +124,7 @@ def desk(request):
         "articles": articles, "allowed": allowed, "topic": topic, "state": state,
         "topics": Topic.objects.filter(article__in=accessible(request.user)).distinct(),
         "batches": batches.prefetch_related("items__article", "items__decision"),
+        "laws_pending": LawVersion.objects.filter(law__deleted_at=None, decision="待复核").count(),
         "pending": accessible(request.user).filter(status="待审").count(),
         "failed": batches.filter(state__in=["检查失败", "部署失败", "已失效", "待重新确认"]).count(),
         "today": batches.filter(due__date=timezone.localdate(), state="已预约").count(),

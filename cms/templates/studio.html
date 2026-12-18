@@ -2,7 +2,7 @@
 {% if error %}<section><h2>操作未完成</h2><p>{{ error }}</p><a href="/">返回工作台</a></section>{% else %}
 <div class="bar"><div><small>{% now "Y 年 m 月 d 日" %} · 北京时间</small><h1>内容工作台</h1></div><a class="btn primary" href="/new/">＋ 新建文章</a></div>
 <p class="muted">隔离演练 · 仅在本机记录版本、批次和回执，不会推送到公开仓库。</p>
-<div class="stats"><a href="/?state=待审">等待审核<b>{{ pending }}</b></a><a href="#releases">今日排期<b>{{ today }}</b></a><a href="#releases">需处理的批次<b>{{ failed }}</b></a></div>
+<div class="stats"><a href="/laws/?pending=1">法规待复核<b>{{ laws_pending }}</b></a><a href="/?state=待审">等待审核<b>{{ pending }}</b></a><a href="#releases">今日排期<b>{{ today }}</b></a><a href="#releases">需处理的批次<b>{{ failed }}</b></a></div>
 <section><div class="bar"><h2>文章与专题</h2><nav><a href="/">全部文章</a><a href="/?state=草稿">草稿</a><a href="/?state=待审">待审</a><a href="/?state=已批准">已批准</a><a href="/?state=已退回">已退回</a></nav></div>
 <nav>{% for t in topics %}<a class="pill" href="/?topic={{ t.name|urlencode }}">{{ t.name }}</a>{% endfor %}</nav>
 {% if user.is_superuser and topics %}<details><summary>专题复核日期</summary>{% for t in topics %}<form class="tools" method="post" action="/topic/{{ t.pk }}/">{% csrf_token %}{{ t.name }}<input name="date" type="date" value="{{ t.follow_up|date:"Y-m-d" }}"><button>更新复核日</button></form>{% endfor %}</details>{% endif %}

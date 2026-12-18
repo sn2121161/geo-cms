@@ -26,7 +26,7 @@
 <script>
 const by=id=>document.getElementById(id), cfg=JSON.parse(by('initial').textContent);
 const tabs={home:'首页模块',nav:'导航',topics:'专题',tools:'工具目录'};
-const names={articles:'最新文章',topics:'推荐专题',laws:'法规更新 · 第四期',tools:'工具推荐'};
+const names={articles:'最新文章',topics:'推荐专题',laws:'法规更新',tools:'工具推荐'};
 const labels={limit:'展示条数',pins:'置顶 ID（按顺序，逗号分隔）',label:'名称',href:'链接',id:'标识',title:'标题',description:'简介',icon:'图标文字',category:'分类',url:'工具深链',articles:'文章 ID（逗号分隔）',tools:'工具 ID（逗号分隔）'};
 const schemas={home:['limit','pins'],nav:['label','href'],topics:['id','title','description','articles','tools'],tools:['id','title','icon','category','description','url','articles']};
 let tab='home',from=null,timer,seq=0;
@@ -65,10 +65,8 @@ function draw(){
   box.ondrop=e=>{e.preventDefault();if(from!==null)move(from,i);from=null};
   const tools=el(bar,'div','','tools'),show=el(tools,'label','显示 '),check=el(show,'input');
   check.type='checkbox';check.checked=row.visible;check.onchange=()=>{row.visible=check.checked;draw()};
-  const locked=row.kind==='laws'||row.href==='/laws/';check.disabled=locked;
   el(tools,'button','↑').onclick=()=>move(i,i-1);el(tools,'button','↓').onclick=()=>move(i,i+1);
-  if(tab!=='home'&&!locked)el(tools,'button','移除').onclick=()=>{if(confirm('从此配置移除？历史版本仍保留。')){rows.splice(i,1);draw()}};
-  if(locked)return;
+  if(tab!=='home')el(tools,'button','移除').onclick=()=>{if(confirm('从此配置移除？历史版本仍保留。')){rows.splice(i,1);draw()}};
   const fields=el(box,'div','','fields');
   for(const k of schemas[tab]){
    const label=el(fields,'label',labels[k],['url','description','articles','tools'].includes(k)?'long':'');

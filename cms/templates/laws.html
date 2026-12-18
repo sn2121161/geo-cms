@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block main %}
+<div class="bar"><div><small>证据与版本管理</small><h1>法规知识库</h1></div>
+<nav><a href="/laws/">全部版本</a><a class="btn" href="?pending=1">待复核 {{ pending }}</a></nav></div>
+<p class="muted">原件去重后 {{ used }} / {{ cap }} 字节　{% if warning %}<strong>已使用至少 80%，请核对历史原件</strong>{% endif %}　合成演练资料，不作为合规依据。</p>
+<section><form><input type="search" name="q" placeholder="编号、标题、条款或正文关键词" value="{{ request.GET.q }}">
+<div class="tools">{% for name,label,values,selected in filters %}<label>{{ label }}<select name="{{ name }}"><option value="">全部</option>{% for value in values %}<option {% if value == selected %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>{% endfor %}
+<label>效力<select name="state"><option value="">全部</option>{% for state in states %}<option {% if state == request.GET.state %}selected{% endif %}>{{ state }}</option>{% endfor %}</select></label>
+<label>公布日期 <input type="date" name="published" value="{{ request.GET.published }}"></label>
+<label>适用日期 <input type="date" name="applies" value="{{ request.GET.applies }}"></label><button class="primary">检索</button></div></form></section>
+<section><h2>匹配 {{ hits|length }} 个版本</h2>
+{% for rank,v,snippet in hits %}<div class="row"><div class="grow"><small>{{ v.law.market }} · {{ v.law.product }} · {{ v.law.kind }} · {{ v.law.number }}</small>
+<h3><a href="/laws/{{ v.law_id }}/?v={{ v.pk }}">{{ v.law.title }}</a></h3><p>{{ snippet }}</p>
+<small>版本 #{{ v.pk }}　{{ v.state }}　核实于 {{ v.verified|default:"待核实" }}　<a href="{{ v.url }}" rel="noreferrer" target="_blank">来源 ↗</a></small></div>
+<span class="pill {% if v.decision == '待复核' %}warn{% endif %}">{{ v.decision }} · {{ v.impact }}影响</span></div>{% empty %}未找到对应版本{% endfor %}</section>
+{% if user.is_superuser %}<section><details {% if form.errors %}open{% endif %}><summary>新增法规</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+{% include 'law_upload.html' %}<button class="primary">保存为待复核</button></form></details>
+<details><summary>回收站 · 30 天</summary>{% for law in trash %}<form action="/laws/{{ law.pk }}/action/" method="post">{% csrf_token %}{{ law }} {{ law.deleted_at|date:"Y-m-d" }} <button name="action" value="恢复">恢复</button></form>{% empty %}暂无记录{% endfor %}</details></section>{% endif %}{% endblock %}

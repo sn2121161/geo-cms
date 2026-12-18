@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 from wagtail.models import Revision, RevisionMixin
 
 
@@ -106,3 +107,80 @@ class SiteVersion(models.Model):
 class SiteState(models.Model):
     current = models.ForeignKey(SiteVersion, null=True, on_delete=models.PROTECT, related_name="+")
     preview = models.ForeignKey(SiteVersion, null=True, on_delete=models.PROTECT, related_name="+")
+
+
+class Law(models.Model):
+    slug = models.SlugField(unique=True)
+    number = models.CharField(max_length=100, unique=True)
+    title = models.CharField(max_length=200)
+    issuer = models.CharField(max_length=150)
+    market = models.CharField(max_length=80)
+    product = models.CharField(max_length=100)
+    kind = models.CharField(max_length=60)
+    source = models.URLField(max_length=500)
+    frequency = models.CharField(max_length=12, default="手动")
+    next_check = models.DateTimeField(null=True, db_index=True)
+    deleted_at = models.DateTimeField(null=True)
+    deleted_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+
+    def __str__(self):
+        return f"{self.number} · {self.title}"
+
+
+class Evidence(models.Model):
+    digest = models.CharField(max_length=64, primary_key=True)
+    size = models.PositiveBigIntegerField()
+    payload = models.BinaryField(null=True)
+    accessed = models.DateTimeField(default=timezone.now)
+    online = models.BooleanField(default=True)
+
+
+class EvidenceQuota(models.Model):
+    serial = models.PositiveBigIntegerField(default=0)
+
+
+class LawVersion(models.Model):
+    law = models.ForeignKey(Law, on_delete=models.CASCADE, related_name="versions")
+    evidence = models.ForeignKey(Evidence, on_delete=models.PROTECT)
+    url = models.URLField(max_length=500)
+    source_time = models.CharField(max_length=120, blank=True)
+    fetched = models.DateTimeField(auto_now_add=True)
+    text = models.TextField()
+    form = models.CharField(max_length=30, default="正式文本")
+    state = models.CharField(default="待核实", max_length=30)
+    summary = models.TextField(blank=True)
+    events = models.JSONField(default=list)
+    relation = models.CharField(max_length=200, blank=True)
+    topic_ids = models.JSONField(default=list)
+    share_text = models.BooleanField(default=False)
+    impact = models.CharField(max_length=10, default="中")
+    decision = models.CharField(max_length=20, default="待复核", db_index=True)
+    reviewer = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    verified = models.DateField(null=True)
+    note = models.TextField(blank=True)
+
+
+class LawLink(models.Model):
+    version = models.ForeignKey(LawVersion, on_delete=models.CASCADE, related_name="links")
+    article = models.ForeignKey(Article, on_delete=models.CASCADE)
+    clause = models.CharField(max_length=120)
+
+
+class LawCheck(models.Model):
+    law = models.ForeignKey(Law, on_delete=models.CASCADE, related_name="checks")
+    created = models.DateTimeField(auto_now_add=True)
+    result = models.CharField(max_length=120)
+    digest = models.CharField(max_length=64, blank=True)
+    url = models.URLField(max_length=500, blank=True)
+    source_time = models.CharField(max_length=120, blank=True)
+    task_key = models.CharField(max_length=64, null=True, unique=True)
+
+
+class LawParagraph(models.Model):
+    version = models.ForeignKey(LawVersion, on_delete=models.CASCADE, related_name="paragraphs")
+    position = models.PositiveIntegerField()
+    normalized = models.TextField()
+    terms = models.TextField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["version", "position"], name="law_paragraph_order")]

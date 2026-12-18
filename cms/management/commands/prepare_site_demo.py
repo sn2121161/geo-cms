@@ -12,7 +12,7 @@ from cms.management.commands.site_demo import ROOT
 
 
 class Command(BaseCommand):
-    help = "首次建立本机合成站点，传入可信的第三期 geo 项目目录"
+    help = "首次建立本机合成站点，传入可信的第四期 geo 项目目录"
 
     def add_arguments(self, parser):
         parser.add_argument("source", type=Path)
@@ -20,8 +20,8 @@ class Command(BaseCommand):
     def handle(self, source, **options):
         if not settings.LOCAL or ROOT.exists():
             raise CommandError("只允许在本机新建副本，不覆盖已有目录")
-        if not (source / "src/lib/directory.ts").is_file():
-            raise CommandError("请使用含第三期前端代码的 geo 目录")
+        if not (source / "src/lib/laws.ts").is_file():
+            raise CommandError("请使用含第四期前端代码的 geo 目录")
         ROOT.mkdir(mode=0o700, parents=True)
         for directory in ["src/components", "src/layouts", "src/lib", "src/pages", "scripts"]:
             shutil.copytree(source / directory, ROOT / directory)

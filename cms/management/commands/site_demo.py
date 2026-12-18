@@ -14,15 +14,18 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.template.loader import render_to_string
 
-from cms.models import SiteState
+from cms.models import LawVersion, SiteState
+from cms.laws import public_laws
+from cms.contract import sha
 from cms.site_config import DOMAIN, snapshot
 
 ROOT = settings.BASE_DIR / ".local/showcase"
 
 
-def build(version):
+def build(version, laws):
     data = snapshot(version.config)
     target = ROOT / "src/data/geo/site.json"
+    target.with_name("laws.json").write_text(json.dumps(laws, ensure_ascii=False))
     target.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2))
     env = {"PATH": os.environ["PATH"], "HOME": str(ROOT), "ASTRO_TELEMETRY_DISABLED": "1"}
     for args in (["npm", "run", "build"], ["npm", "run", "check:publish"],
@@ -55,7 +58,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'")
         self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
@@ -84,14 +87,19 @@ class Command(BaseCommand):
                 tmp.write_text(json.dumps({"version": last, "phase": phase}))
                 tmp.replace(status)
             last = None
+            fingerprint = None
             while True:
                 close_old_connections()
                 state = SiteState.objects.select_related("preview").filter(pk=1).first()
-                if state and state.preview_id and state.preview_id != last:
+                current = sha(list(LawVersion.objects.filter(
+                    law__deleted_at=None, decision="已批准"
+                ).order_by("pk").values_list("pk", "links__article__simulated_live_id")))
+                if state and state.preview_id and (state.preview_id != last or current != fingerprint):
+                    fingerprint = current
                     last = state.preview_id
                     report("构建中")
                     try:
-                        site.files = build(state.preview)
+                        site.files = build(state.preview, public_laws())
                         report("已就绪")
                         self.stdout.write(f"已应用演练版 #{last}", ending="\n")
                     except (ValueError, OSError, subprocess.SubprocessError) as error:

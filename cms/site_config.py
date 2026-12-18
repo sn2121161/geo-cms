@@ -96,7 +96,7 @@ def snapshot(config):
                 require(re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", key), "标识请用小写英文、数字和连字符")
                 if group == "tools":
                     require(tool_url(row["url"]), "工具需使用指定域名下的 HTTPS 深链")
-            if row["visible"] and key not in ("laws", "/laws/"):
+            if row["visible"]:
                 result[group].append({k: deepcopy(row[k]) for k in sorted(fields)})
         if group == "home":
             require(seen == set(KINDS), "缺少首页模块")
@@ -112,7 +112,7 @@ def snapshot(config):
     hidden = {x["url"].rstrip("/") for x in config["tools"] if not x["visible"]}
     result["nav"] = [x for x in result["nav"] if x["href"].rstrip("/") not in hidden
                      and (x["href"] not in ("/tools/", "/topics/") or ids[x["href"].strip("/")])]
-    require(any(m["kind"] == "articles" or ids[m["kind"]] for m in result["home"]), "请保留可显示的首页模块")
+    require(any(m["kind"] in ("articles", "laws") or ids[m["kind"]] for m in result["home"]), "请保留可显示的首页模块")
     return result
 
 

@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block main %}
+<a href="/laws/">← 法规库</a>
+<div class="bar"><h1>{{ law.title }}</h1><span class="pill">{{ v.decision }} · #{{ v.pk }}</span></div>
+<p>{{ law.number }}　{{ law.issuer }}　{{ law.market }} · {{ law.product }} · {{ law.kind }}</p>
+<nav>{% for ver in versions %}<a href="?v={{ ver.pk }}">#{{ ver.pk }} {{ ver.decision }}</a>{% endfor %}</nav>
+<div class="grid"><div>
+<section><h2>{{ v.form }} · {{ v.state }}</h2><p>{{ v.summary|default:"摘要待核实" }}</p>
+<p>{{ v.relation }}</p>
+{% for e in v.events %}<div class="row"><b>{{ e.date }}　{{ e.kind }}</b><span>{{ e.clause }} · {{ e.basis }}</span></div>{% endfor %}
+<details><summary>查看内部正文</summary><pre>{{ v.text }}</pre></details>
+{% if changes %}<details open><summary>正文差异（前 3000 行）</summary><pre style="max-height:330px;overflow:auto">{{ changes }}</pre></details>{% endif %}
+{% if v.note %}<p>内部意见　{{ v.note }}</p>{% endif %}</section>
+<section><h2>受影响文章</h2><strong>{{ v.impact }}影响 · {{ suggestion }}</strong>
+{% for link in links %}<div class="row"><a href="/article/{{ link.article_id }}/">{{ link.article.data.meta.title }}</a> {{ link.clause }}</div>{% empty %}<p>暂无授权范围内的关联文章</p>{% endfor %}
+{% if user.is_superuser and v.decision == "待复核" %}<form method="post" action="action/">{% csrf_token %}<input type="hidden" name="version" value="{{ v.pk }}"><select name="article">{% for a in articles %}<option value="{{ a.pk }}">{{ a.data.meta.title }}</option>{% endfor %}</select><input name="clause" required placeholder="引用条款"><button name="action" value="关联">关联文章</button></form>{% endif %}</section>
+{% if user.is_superuser and v.decision == '待复核' %}<section><h2>人工核实及演练展示</h2>
+<p>当前展示版本 #{{ prior.pk|default:"无" }}。批准后保留历史版本，不会自动修改关联文章。</p>
+<form method="post" action="action/">{% csrf_token %}<input type="hidden" name="version" value="{{ v.pk }}">
+<label>公开摘要<textarea name="summary" rows="3"></textarea></label>
+<label>文本类型<select name="form"><option>正式文本</option><option>整合文本</option></select></label>
+<label>效力<select name="state">{% for state in states %}<option>{{ state }}</option>{% endfor %}</select></label>
+<label>事件 · 每行 类型 | 日期或待核实 | 条款 | 依据<br><small>{{ types|join:"、" }}</small>
+<textarea name="events" rows="6" placeholder="生效 | 2026-07-01 | 全文 | 第十条">{% for e in prior.events %}{{ e.kind }} | {{ e.date }} | {{ e.clause }} | {{ e.basis }}
+{% endfor %}</textarea></label>
+<label>修订或替代关系<input name="relation"></label><label>专题 ID（英文逗号分隔）<input name="topics" value="{{ prior.topic_ids|join:',' }}"></label>
+<label>内部意见及文章处理建议<textarea name="note"></textarea></label>
+<label><input type="checkbox" name="rights" value="yes"> 已核实全文转载授权，允许展示本版本正文</label>
+<label><input type="checkbox" name="confirm"> 已核实版本、公开字段及条款日期，确认应用至演练站</label>
+<button class="primary" name="action" value="批准">批准</button> <button name="action" value="退回">退回</button></form></section>{% endif %}
+</div><div><section><h2>原件与证据</h2>
+<p>核实日　{{ v.verified|default:"待核实" }}<br>获取日　{{ v.fetched|date:"Y-m-d H:i" }}<br>来源时间　{{ v.source_time|default:"未知" }}</p>
+<a href="{{ v.url }}" target="_blank" rel="noreferrer">访问来源 ↗</a><pre>SHA-256　{{ v.evidence_id }}</pre>
+{% if v.evidence.online %}<a class="btn" href="/laws/evidence/{{ v.pk }}/">下载原件</a>{% else %}<strong>原件已下线</strong>{% endif %}
+{% if user.is_superuser %}<form method="post" action="action/">{% csrf_token %}<input type="hidden" name="version" value="{{ v.pk }}">
+{% if v.decision == '历史版本' and v.evidence.online %}<button name="action" value="下线" onclick="return confirm('下线同一摘要的历史原件？无备份时可能无法找回。')">下线历史原件</button>{% endif %}
+{% if v.decision == '已退回' %}<button name="action" value="重新核对">重新核对</button>{% endif %}</form>{% endif %}</section>
+<section><h2>来源检查 · {{ law.frequency }}</h2>
+<form method="post" action="check/">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><button>检查来源</button></form>
+{% for c in checks %}<p><small>{{ c.created|date:"m-d H:i" }}</small>　{{ c.result }}</p>{% endfor %}
+{% if user.is_superuser %}<details><summary>提交新原件比对</summary><form action="action/" method="post" enctype="multipart/form-data">{% csrf_token %}{% include "law_upload.html" %}<label>影响级别<select name="impact"><option>中</option><option>低</option><option>高</option></select></label><button name="action" value="导入">比对并留档</button></form></details>
+<form action="action/" method="post">{% csrf_token %}<button name="action" value="回收" onclick="return confirm('从演练站撤下并移入回收站？')">移入回收站</button></form>{% endif %}</section></div></div>{% endblock %}

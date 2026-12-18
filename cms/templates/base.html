@@ -12,7 +12,7 @@ button,.btn{display:inline-block;cursor:pointer;font-size:14px;white-space:nowra
 .primary{background:#173752;color:white;border-color:#173752}.primary:hover{background:#245377}
 .danger,strong,.errorlist{color:#ac3828}label{display:block;font-weight:500;font-size:14px}input:not([type=checkbox]),textarea,select{width:100%;margin:4px 0 12px}
 textarea{resize:vertical}section,article,.stats>a{background:white;border:1px solid #deded6;border-radius:9px;padding:22px;min-width:0}section,article{margin-top:18px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}.stats b{display:block;font:32px/1.4 Georgia;color:#132940}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}.stats b{display:block;font:32px/1.4 Georgia;color:#132940}
 .row{padding:14px 0;border-bottom:1px solid #ecece6}.row:last-child{border:0}.grow{flex:1;min-width:150px;overflow-wrap:anywhere}
 .pill{background:#e7f1ee;color:#245947;padding:3px 9px;font-size:13px;border-radius:4px}.warn{background:#fff0db;color:#89440e}
 details{margin:12px 0}summary{cursor:pointer}pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
@@ -24,9 +24,9 @@ details{margin:12px 0}summary{cursor:pointer}pre,code{white-space:pre-wrap;overf
 #reader img,#visual img{max-width:100%}#reader h1{font-size:clamp(24px,4vw,38px)}#reader p{line-height:1.95}#reader aside,blockquote{border-left:3px solid #b93a2a;padding:12px;background:#f4eddf;margin:14px 0}
 dialog{width:min(92%,850px);border:0;padding:20px;background:#faf7f0}dialog::backdrop{background:#0d2236aa}
 table{border-collapse:collapse;display:block;overflow:auto}td,th{padding:6px;border:1px solid #d7d6ce}
-@media(max-width:760px){.grid{display:block}main{width:94%}section,article,.stats>a{padding:12px}.stats{gap:6px}.row{gap:9px}header nav{gap:10px}h1{font-size:26px}}
+@media(max-width:760px){.grid{display:block}main{width:94%}section,article,.stats>a{padding:12px}.stats{gap:6px;grid-template-columns:repeat(2,1fr)}.row{gap:9px}header nav{gap:10px}h1{font-size:26px}}
 </style></head><body>
-<header><nav><a href="/"><b>出海合规观察</b></a><a href="/">工作台</a><a href="/calendar/">发布日历</a>
+<header><nav><a href="/"><b>出海合规观察</b></a><a href="/">工作台</a><a href="/calendar/">发布日历</a><a href="/laws/">法规库</a>
 {% if user.is_superuser %}<a href="/site/">站点管理</a><a href="/audit/">审计</a><a href="/admin/">Wagtail</a>{% endif %}</nav>
 <form action="/logout/" method="post">{% csrf_token %}{{ user.username }}　<button>退出</button></form></header>
 <main>{% block main %}{% endblock %}</main></body></html>
