@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block main %}
+<div class="bar"><h1>AI 中心</h1><nav><a href="#devices">设备授权</a><a href="#roles">角色模板</a><a href="#backup">手动备份</a></nav></div>
+{% if error %}<strong>{{ error }}</strong>{% endif %}
+{% if code %}<section><strong>配对码仅本次显示，五分钟内有效。请在指定设备运行 geo-worker login。</strong><pre>{{ code }}</pre><a href="/ai/">已保存，关闭</a></section>{% endif %}
+<div class="grid"><div>
+<section><div class="bar"><h2>任务列表</h2><a href="/ai/">刷新</a></div>
+{% for f in flows %}<div class="row"><div class="grow"><a href="/ai/{{ f.pk }}/">#{{ f.pk }}　{{ f.article.data.meta.title }}</a><br><small>{{ f.topic|default:"人工确认选题" }} · 修订 {{ f.revision_id }} · {{ f.created|date:"m-d H:i" }}</small></div>
+<span class="pill {% if f.state == '待核对' or f.state == '失败' %}warn{% endif %}">{{ f.state }}</span></div>{% empty %}<p>还没有任务。请先保存一篇草稿，再指派流程。</p>{% endfor %}</section>
+<section id="devices"><h2>设备授权</h2>
+{% for w in workers %}<form class="row" method="post">{% csrf_token %}<input type="hidden" name="worker" value="{{ w.pk }}"><div class="grow">{{ w.name }} · {{ w.kind }} · {% if w.revoked %}已停用{% elif w.online %}在线{% elif w.digest %}离线{% else %}待配对{% endif %}<br><small>{{ w.roles|join:" / " }}　{{ w.seen|default:"暂无心跳" }}</small></div>
+<button name="action" value="轮换">轮换</button>{% if not w.revoked %}<button class="danger" name="action" value="停用">停用</button>{% endif %}</form>{% endfor %}
+<details {% if not workers %}open{% endif %}><summary>新增设备</summary><form method="post">{% csrf_token %}
+<label>名称<input required name="name" maxlength="60"></label><label>用途<select name="kind"><option value="mac">Mac 智能体</option><option value="server">服务器智能体</option><option value="backup">独立备份接收端 · 有权读取全库</option></select></label>
+<div class="tools">{% for r in roles %}<label><input type="checkbox" name="roles" value="{{ r.name }}">{{ r.name }}</label>{% endfor %}</div><p class="muted">智能体只读指派稿件的公开字段与前序输出。备份接收端不授予智能体角色。</p>
+<button name="action" value="创建">创建并显示配对码</button></form></details></section>
+<section id="backup"><h2>手动备份</h2><p>全库含身份信息、法规快照、工作流与发布清单，另含原图和衍生图。密钥请另存。文件不额外加密。</p>
+{% for w in workers %}{% if w.kind == "backup" %}<form method="post" class="row">{% csrf_token %}
+<div class="grow">{{ w.name }}{% if w.online and estimate %} · 预计上限 {{ estimate|filesizeformat }} · 可用 {{ w.free|filesizeformat }}<br><small>{{ w.destination }}</small></div>
+<input type="hidden" name="worker" value="{{ w.pk }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="estimate" value="{{ estimate }}">
+<button name="action" value="确认备份" {% if w.free < estimate %}disabled{% endif %}>确认备份</button>{% else %} · 不可用，未执行</div>{% endif %}</form>{% endif %}{% endfor %}
+<p class="muted">请在已单独配对的 Mac 运行 geo-worker receive，再刷新本页。离线时无法发起。</p>
+{% for c in copies %}<div class="row"><span class="grow">#{{ c.pk }} {{ c.worker.name }} · {{ c.origin }} · {{ c.created }}<br><small>{{ c.checksum }}</small></span>{{ c.state }} · {{ c.size|filesizeformat }}</div>{% endfor %}</section>
+</div><aside><section><h2>指派草稿</h2><form method="post">{% csrf_token %}
+<label>已保存的稿件<select name="article" required onchange="this.form.elements.version.value=this.selectedOptions[0].dataset.version"><option value="">选择草稿或退回稿</option>{% for a in articles %}<option value="{{ a.pk }}" data-version="{{ a.latest_revision_id }}">{{ a.data.meta.title }}</option>{% endfor %}</select></label><input type="hidden" name="version">
+<label>工作流<select name="topic"><option value="">先确认选题</option>{% for t in topics %}<option value="{{ t.pk }}">自动至待人工审核 · {{ t.name }}</option>{% endfor %}</select></label>
+<label>阶段<select name="specialist"><option value="">完整流程 · 选题至 SEO/GEO</option>{% for r in roles %}<option>{{ r.name }}</option>{% endfor %}</select></label>
+<label>执行端<select name="target"><option value="">使用各角色设置</option><option value="mac">Mac</option><option value="server">服务器</option></select></label>
+<p class="muted">离线时保留队列。仅管理员可将编辑成果写入新修订并送审。</p><button name="action" value="指派" class="primary">指派</button></form></section>
+<section id="roles"><h2>角色模板</h2><small>修改只影响新任务。demo 为离线演练。真实工具还需客户端明确启用。</small>
+{% for r in roles %}<details><summary>{{ r.name }} · v{{ r.version }} · {{ r.tool }}</summary><form method="post">{% csrf_token %}<input type="hidden" name="role" value="{{ r.name }}"><input type="hidden" name="version" value="{{ r.version }}">
+<label>提示词<textarea name="prompt" rows="3" maxlength="1000">{{ r.prompt }}</textarea></label>
+<label>执行端<select name="target"><option value="mac">Mac</option><option value="server" {% if r.target == "server" %}selected{% endif %}>服务器</option></select></label>
+<label>工具<select name="tool">{% for t in tools %}<option {% if t == r.tool %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>模型<input name="model" value="{{ r.model }}"></label><label>时限（秒）<input type="number" name="seconds" min="10" max="1800" value="{{ r.seconds }}"></label><label>费用上限（分）<input type="number" name="cents" min="0" value="{{ r.cents }}"></label>
+<button name="action" value="保存角色">保存角色</button></form></details>{% endfor %}</section></aside></div>
+{% endblock %}

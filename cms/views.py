@@ -35,6 +35,14 @@ class Gate:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path_info.startswith("/api/v1/"):
+            from django.urls import resolve, Resolver404
+            from .machines import machine
+            try:
+                if resolve(request.path_info).func is machine:
+                    return self.get_response(request)
+            except Resolver404:
+                pass
         user = request.user
         if request.path_info not in {"/login/", "/admin/login/", "/verify/", "/logout/"}:
             if not user.is_authenticated or not eligible(user) or not Device.objects.filter(

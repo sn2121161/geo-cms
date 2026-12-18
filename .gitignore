@@ -19,3 +19,6 @@ backups/
 # Local review materials
 /docs/
 /AGENTS.md
+
+*.partial
+.geo-worker-token

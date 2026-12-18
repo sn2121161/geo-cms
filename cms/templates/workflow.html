@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block main %}
+<a href="/ai/">← AI 中心</a><h1>#{{ flow.pk }}　{{ flow.article.data.meta.title }}</h1>
+<div class="bar"><a href="/article/{{ flow.article_id }}/">查看稿件 · 输入修订 {{ flow.revision_id }}</a><span class="pill">{{ flow.state }}</span></div>
+{% if error %}<strong>{{ error }}</strong>{% endif %}
+{% if stale and not flow.submitted %}<strong>原稿已变更，旧结果仅供核对。</strong>{% endif %}
+{% for j in items %}<section><div class="bar"><h2>{{ j.stage.role }} · {{ j.state }}</h2><small>{{ j.target }} / {{ j.worker.name|default:"未领取" }} · {{ j.stage.tool }} / {{ j.stage.model }} · 模板 v{{ j.stage.version }}</small></div>
+<small>#{{ j.pk }} · {{ j.progress }}% · {{ j.elapsed|default_if_none:"—" }} 秒 · {{ j.result.tokens|default_if_none:"未知" }} tokens · {{ j.result.cents|default_if_none:"未知" }} / {{ j.stage.cents }} 分</small>
+<strong>{{ j.error }}</strong><pre>{{ j.result.text }}</pre></section>{% endfor %}
+<form method="post" class="row">{% csrf_token %}<input type="hidden" name="last" value="{{ last.pk }}">
+{% if not stale %}{% if flow.state == "待确认选题" %}<button name="action" value="确认选题" class="primary">确认选题</button>{% elif flow.state == "待人工审核" and editable %}<button name="action" value="送审" class="primary">采用编辑正文，生成新修订并送审</button>{% elif flow.state == "失败" or flow.state == "待核对" %}<button name="action" value="已核对费用，重试">已核对费用，重试</button>{% endif %}
+{% if flow.state != "已送审" and flow.state != "运行" and flow.state != "结束" %}<button name="action" value="结束">结束</button>{% endif %}{% endif %}</form>
+{% endblock %}

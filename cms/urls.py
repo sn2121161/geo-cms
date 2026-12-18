@@ -1,10 +1,18 @@
 from django.urls import include, path
 from wagtail.admin import urls as admin_urls
 
+from .machines import machine
+from .center import center
 from . import editor, views, site_config, laws
 
 urlpatterns = [
     path("", editor.desk),
+    path("ai/", center),
+    path("ai/<int:pk>/", center),
+    *[path("api/v1/" + route, machine, {"action": route.split("/")[-1]}) for route in (
+        "pair", "status", "offline", "jobs/claim", "jobs/<int:pk>/heartbeat", "jobs/<int:pk>/result",
+        "backups", "backups/ready", "backups/estimate", "backups/<int:pk>/stream", "backups/<int:pk>/finish",
+    )],
     path("laws/", laws.index),
     path("laws/<int:pk>/", laws.detail, name="law"),
     path("laws/<int:pk>/action/", laws.action),

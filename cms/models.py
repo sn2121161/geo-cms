@@ -184,3 +184,88 @@ class LawParagraph(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["version", "position"], name="law_paragraph_order")]
+
+
+class Worker(models.Model):
+    name = models.CharField(max_length=60, unique=True)
+    kind = models.CharField(max_length=12)
+    roles = models.JSONField(default=list)
+    pairing = models.CharField(max_length=64, blank=True)
+    expires = models.DateTimeField(null=True)
+    digest = models.CharField(max_length=64, blank=True)
+    revoked = models.DateTimeField(null=True)
+    seen = models.DateTimeField(null=True)
+    free = models.BigIntegerField(default=0)
+    destination = models.CharField(max_length=160, blank=True)
+    calls = models.IntegerField(default=0)
+    window = models.DateTimeField(default=timezone.now)
+
+
+class Role(models.Model):
+    name = models.CharField(max_length=16, primary_key=True)
+    prompt = models.TextField()
+    version = models.PositiveIntegerField(default=1)
+    tool = models.CharField(max_length=24, default="demo")
+    model = models.CharField(max_length=80, default="offline")
+    target = models.CharField(max_length=12, default="mac")
+    seconds = models.PositiveIntegerField(default=120)
+    cents = models.PositiveIntegerField(default=0)
+
+
+class Workflow(models.Model):
+    article = models.ForeignKey(Article, on_delete=models.PROTECT)
+    revision = models.ForeignKey(Revision, on_delete=models.PROTECT)
+    topic = models.ForeignKey(Topic, null=True, on_delete=models.PROTECT)
+    plan = models.JSONField()
+    state = models.CharField(max_length=20, default="排队")
+    created = models.DateTimeField(auto_now_add=True)
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    submitted = models.ForeignKey(Revision, null=True, related_name="+", on_delete=models.PROTECT)
+
+
+class Job(models.Model):
+    flow = models.ForeignKey(Workflow, related_name="jobs", on_delete=models.CASCADE)
+    step = models.PositiveIntegerField()
+    worker = models.ForeignKey(Worker, null=True, on_delete=models.PROTECT)
+    target = models.CharField(max_length=12)
+    state = models.CharField(max_length=20, default="排队", db_index=True)
+    lease = models.CharField(max_length=64, blank=True)
+    claim_key = models.CharField(max_length=64, null=True, unique=True)
+    capabilities = models.JSONField(default=list)
+    until = models.DateTimeField(null=True)
+    started = models.DateTimeField(null=True)
+    ended = models.DateTimeField(null=True)
+    progress = models.PositiveSmallIntegerField(default=0)
+    result = models.JSONField(default=dict)
+    receipt = models.CharField(max_length=64, blank=True)
+    error = models.CharField(max_length=60, blank=True)
+
+    @property
+    def stage(self):
+        return self.flow.plan[self.step]
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["worker"], condition=models.Q(state="运行"), name="one_per_worker"),
+            models.UniqueConstraint(fields=["target"], condition=models.Q(state="运行", target="server"),
+                                    name="one_server"),
+        ]
+
+
+class Transfer(models.Model):
+    worker = models.ForeignKey(Worker, on_delete=models.PROTECT)
+    origin = models.CharField(max_length=12)
+    key = models.CharField(max_length=64, unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+    until = models.DateTimeField()
+    estimate = models.BigIntegerField()
+    state = models.CharField(max_length=20, default="待领取")
+    checksum = models.CharField(max_length=64, blank=True)
+    count = models.PositiveIntegerField(default=0)
+    size = models.BigIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["worker"], condition=models.Q(state__in=["待领取", "传输", "待校验"]),
+                                    name="one_transfer"),
+        ]

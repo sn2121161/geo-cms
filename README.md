@@ -2,7 +2,7 @@
 
 [![CMS checks](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml/badge.svg)](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml)
 
-[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第三期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
+[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第五期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
 
 ## 本机演示
 
@@ -79,3 +79,34 @@ python manage.py site_demo
 - 使用含第四期路由的 geo 目录建立演练副本。按第三期步骤启动 site_demo。已批准的版本、首页和导航变更会触发本机重建。导出使用 `python manage.py law_snapshot`，字段见 [法规配置契约](integration/laws-v1.md)。
 - 原件按 SHA-256 去重，单件默认 16 MB。UTF-8 文本及网页可提取正文，PDF 需要人工附上可检索文本。10 GB 限额按数据库内在线原件的去重字节计算，索引和数据库自身占用另计。下线释放可复用存储，数据库文件未必立即缩小。
 - HTTPS 检查默认禁用外部域名。核准后使用 CMS_LAW_HOSTS 设置逗号分隔的精确主机名，单独运行 `python manage.py check_laws --watch`。每日、每周、每月分别按 1、7、30 天轮询。检查不会更新人工核实日。过期回收和检查明细由 prune_security 清理。
+
+## 第五期 · AI 中心与 Mac 领取客户端
+
+更新迁移后，隔离库可按顺序执行 `python manage.py demo_content` 和 `python manage.py demo_jobs`。管理员打开 [AI 中心](http://127.0.0.1:8186/ai/) 查看六步合成成果。此命令使用固定演练输出，不调用供应商。只有在管理员采用编辑正文并送审后才生成新修订，仍需人工审核和单独授权公开。
+
+- 在草稿或退回稿上指派工作流。默认先确认选题，选择稿件所属专题可让本次流程自动进行至待人工审核。可改用单角色、指定执行位置。法规和核查输出留在内部，配图阶段仅提供构图与替代文字建议。
+- 角色版本、工具、提示词、模型、限时和单步费用上限随任务固定。智能体只读取本次指派稿件的元数据、正文和前序结果。请先核对可分享范围。离线时排队。一个设备一个任务，全服务器一个 AI 步骤。未知费用、达到上限或租约超时后，先核对供应商记录再决定是否重试。供应商侧须另设硬限额。
+- 本仓库提供 Python 3.12 命令行客户端。Mac 在仓库目录使用独立环境执行以下命令。连接其他隔离后台时每条命令附加同一 `--url https://当天授权的主机名`，不用尾斜杠。后台创建设备并选择角色后输入五分钟内有效的配对码。轮换和停用会立即使旧密钥失效。
+
+```sh
+./geo-worker login
+./geo-worker doctor
+./geo-worker start
+# 在另一终端查看和请求停止，也可在原终端按 Ctrl+C
+./geo-worker status
+./geo-worker stop
+```
+
+Mac 配对凭据存入系统钥匙串。默认仅用 demo，系统沙箱不可用时停止。Linux 受限执行服务使用专用账户，在独立执行主机运行 `docker build -t geo-step-demo:local worker`，用同一客户端 login 和 start，凭据存入账户私有文件。不要把 Docker 套接字交给 Web 或任务容器。空闲内存不足 1 GiB 时暂停领取。容器断网、非特权、只读，限 1 核、512 MiB、32 个进程及 32 MiB 临时目录。
+
+Codex、Antigravity 和 ZCode 分别保留 codex、agy 和 zcode 工具名。doctor 检查 CLI 路径，安装 CLI 不会开放调用。仓库不附带供应商凭据或联网适配器。启用 `--tools` 中的非演练工具前需要另行提供经过审查的离线适配器、确认费用并设置预算。Mac 只加载 /Library/Application Support/geo-worker 下同名的 root 所有且组及其他人不可写的 .py 文件，沙箱只允许临时工作目录。服务器使用 geo-step-工具名:local 镜像。两端从标准输入读取 stage、context、rules，输出包含 ok、text、tokens、cents 的 JSON。外部智能体也可按[受限接口](integration/jobs-v1.md)交稿。
+
+### 手动备份与隔离恢复
+
+管理员另建独立备份接收端，执行 `./geo-worker login --backup`。该身份可读取整库，须单独保管。没有自动备份。
+
+1. 本人运行 `./geo-worker backup`，或本人明确要求 Codex 代执行时使用 `./geo-worker backup --codex-request`。检查范围、容量、位置后一次确认。
+2. 后台入口先在 Mac 运行 `./geo-worker receive`，再由管理员刷新 AI 中心，检查估算并点击确认备份。接收端只等待一份。领取窗口 90 秒。
+3. 压缩归档采用 ZIP 存储格式，不另加密，保存在本人专属的 ~/Library/Application Support/geo-worker/backups 下。不要同步、提交或共享。中断时检查 .partial 和后台状态，人工发起新请求。外部密钥由本人另行保管。
+
+使用 `./geo-worker verify --file 文件路径` 复查清单，并与后台保存的整包 SHA-256 比较。只在断网隔离目标使用同版代码和依赖，关闭调度、通知和发布。在空目录解包，恢复 media，SQLite 使用空库导入 database.sql，PostgreSQL 使用同版本或兼容的 pg_restore --exit-on-error 恢复 database.dump 到新库。单独提供密钥，清理登录会话、设备授权和进行中的任务。对照文章版本、专题、法规证据、媒体和发布记录，验证双因素登录与 Markdown 导出。生产恢复、对外连接和切换均需另行授权。

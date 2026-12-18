@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from worker.cli import entry
+
+entry()

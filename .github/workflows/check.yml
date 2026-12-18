@@ -19,6 +19,15 @@ jobs:
             echo CMS_OTP_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
             echo POSTGRES_PASSWORD=$(openssl rand -hex 24)
           } > .env
+      - name: Isolate one offline server task
+        run: |
+          docker build -t geo-step-demo:local worker
+          python3 - <<'PYTHON'
+          from worker.isolate import run
+          task = dict(stage=dict(role="核查", seconds=30, tool="demo"),
+                      context=dict(body="", meta=dict(title="演练")), rules="")
+          assert run(task, server=True)["ok"]
+          PYTHON
       - name: Build and test
         run: |
           docker compose build

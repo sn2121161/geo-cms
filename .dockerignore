@@ -1,6 +1,8 @@
 **
 !requirements.txt
 !manage.py
+!worker/
+!worker/*.py
 !cms/
 !cms/**/*.py
 !cms/templates/*.html

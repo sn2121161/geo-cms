@@ -27,6 +27,6 @@ table{border-collapse:collapse;display:block;overflow:auto}td,th{padding:6px;bor
 @media(max-width:760px){.grid{display:block}main{width:94%}section,article,.stats>a{padding:12px}.stats{gap:6px;grid-template-columns:repeat(2,1fr)}.row{gap:9px}header nav{gap:10px}h1{font-size:26px}}
 </style></head><body>
 <header><nav><a href="/"><b>出海合规观察</b></a><a href="/">工作台</a><a href="/calendar/">发布日历</a><a href="/laws/">法规库</a>
-{% if user.is_superuser %}<a href="/site/">站点管理</a><a href="/audit/">审计</a><a href="/admin/">Wagtail</a>{% endif %}</nav>
+{% if user.is_superuser %}<a href="/ai/">AI 中心</a><a href="/site/">站点管理</a><a href="/audit/">审计</a><a href="/admin/">Wagtail</a>{% endif %}</nav>
 <form action="/logout/" method="post">{% csrf_token %}{{ user.username }}　<button>退出</button></form></header>
 <main>{% block main %}{% endblock %}</main></body></html>
