@@ -2,7 +2,7 @@
 
 [![CMS checks](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml/badge.svg)](https://github.com/sn2121161/geo-cms/actions/workflows/check.yml)
 
-[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第一期提供中文工作台、两步登录、栏目审核演练、安全审计和设备恢复。尚未接入真实稿件、GitHub 写入或生产发布。
+[geo 静态站点](https://github.com/sn2121161/geo) 的独立 Wagtail 后台。第二期为隔离演练版，提供 Markdown 与可视化编辑、Wagtail 修订、事实卡、专题、审核、日历和模拟发布。主站继续使用原流程。后台不持有 GitHub 写入凭据。
 
 ## 本机演示
 
@@ -47,3 +47,11 @@ python manage.py runserver 127.0.0.1:8186 --noreload
 ## 跨仓边界
 
 后续按 [内容集合](https://github.com/sn2121161/geo/blob/main/src/content.config.ts) 和 [内容规范](https://github.com/sn2121161/geo/blob/main/CONTENT_STANDARDS.md) 另行验收输出契约。公开分支一经推送即可能被读取。严禁提交运行配置、用户资料、密钥、草稿、批注、数据库、备份、日志或认证二维码。
+
+## 第二期验收
+
+1. 完成上面的初始化与迁移，已有环境先更新依赖。仅在空白本机演示库执行 `python manage.py demo_content`，生成五篇合成稿。容器环境使用 `docker compose exec web` 前缀。
+2. 在另一个终端加载同一环境，执行 `python manage.py process_releases --watch`，每 15 秒处理到期批次。停用时中断此命令。无需网络或 GitHub 权限。
+3. 查看待审和退回记录，试用源码、可视化、预览和修订对比。修改后重新送审。在已批准列表选一篇即时模拟合并，另两篇组合预约。在月历拖动改期。批次可模拟部署中断、重试和成功回执。
+4. 生产文章盘点使用新的私有 SQLite 路径 CMS_SQLITE、媒体路径 CMS_MEDIA、CMS_LOCAL=1，取消 PGHOST，先 migrate，再运行 `python manage.py geo_inventory SOURCE REPORT`。SOURCE 必须为可信的只读导出树。重复执行并比较清单。可用 --compare-to 指向另一份一次性副本，核对重新构建的 dist。禁止向演示库导入真实数据。
+5. 发布接口和配套 PR 检查见 [跨仓契约](integration/README.md)。模拟回执不代表生产状态。此版本不执行生产切换。

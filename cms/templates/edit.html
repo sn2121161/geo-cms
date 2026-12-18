@@ -1,0 +1,111 @@
+{% extends "base.html" %}{% block main %}
+<div class="bar"><h1>{% if article %}编辑文章　<small>{{ article.status }} · 修订 #{{ article.latest_revision_id }}</small>{% else %}新建文章{% endif %}</h1><a href="/">← 工作台</a></div>
+{% if conflict %}<strong>{{ conflict }}</strong>{% endif %}
+<form method="post" id="editor">{% csrf_token %}{{ form.version }}
+{% if form.errors %}{{ form.errors }}{% endif %}
+{% if diff != None %}<details open><summary>修订差异</summary><pre>{{ diff|default:"内容相同" }}</pre></details>{% endif %}
+<div class="bar"><div class="tools"><button type="button" id="source">Markdown</button><button type="button" id="rich">可视化</button><button type="button" id="show">预览</button></div>
+<div class="tools"><button name="intent" value="compare">保存前对比</button><button name="intent" value="save" class="primary">保存新修订</button></div></div>
+<div class="grid"><section>{{ form.title.label_tag }}{{ form.title }}{{ form.description.label_tag }}{{ form.description }}{{ form.tldr.label_tag }}{{ form.tldr }}
+<p id="hint" class="muted">正文使用 Markdown。可视化模式保留复杂块的原始语法。</p>
+{{ form.body }}<div id="visual" hidden></div>
+{{ form.faqs.label_tag }}{{ form.faqs }}{{ form.sources.label_tag }}{{ form.sources }}{{ form.facts.label_tag }}{{ form.facts }}{{ form.summary.label_tag }}{{ form.summary }}</section>
+<section><h2>文章信息</h2>
+{% for f in form %}{% if f.name in "slug category productType markets tags topics pubDate updatedDate verifiedDate heroImage" %}{{ f.label_tag }}{{ f }}{% endif %}{% endfor %}
+<details><summary>上传 PNG 或复用素材</summary><input id="png" type="file" accept="image/png"><input id="alt" placeholder="替代文字"><input id="rights" placeholder="权利来源"><button type="button" id="upload">上传并用作题图</button>
+{% for a in assets %}<p><button type="button" data-path="{{ a.path }}">{{ a.alt }}</button></p>{% endfor %}</details>
+<p class="muted">保存后旧审批失效。审核及退回仅针对已保存修订。</p></section></div></form>
+{% if article %}<section><h2>人工审核 · #{{ article.latest_revision_id }}</h2>
+<form method="post" action="decision/" id="decision">{% csrf_token %}<input type="hidden" name="version" value="{{ article.latest_revision_id }}">
+{% if article.status == "待审" %}{% if article.category in allowed %}<textarea rows="2" name="note" placeholder="内部批注，退回时必填"></textarea><button name="action" value="退回">退回</button> <button name="action" value="通过" class="primary">批准此版本</button>{% endif %}
+{% elif article.status == "已批准" %}<a href="/?state=已批准">选择批次与排期 →</a>{% else %}<button name="action" value="提交">提交审核</button>{% endif %}</form>
+{% for n in notes %}<div class="row"><span>#{{ n.revision_id }}　{{ n.actor }} · {{ n.result }}　{{ n.note }}</span><small>{{ n.created|date:"Y-m-d H:i" }}</small></div>{% endfor %}
+<details><summary>历史修订对比</summary>{% for r in history %}<a href="?revision={{ r.pk }}">#{{ r.pk }} · {{ r.created_at|date:"m-d H:i" }}</a>　{% endfor %}</details></section>{% endif %}
+{% include "reader.html" %}
+<dialog id="preview"><button onclick="this.parentNode.close()">关闭预览</button><div id="reader"></div></dialog>
+<script>
+const by=id=>document.getElementById(id), form=by('editor'), raw=by('id_body'), visual=by('visual'), field=k=>by('id_'+k).value;
+let dirty=false;
+form.oninput=()=>dirty=true;
+if(by('decision')) by('decision').onsubmit=()=>!dirty||confirm('仍有未保存修改。只审核上次保存的版本？');
+async function post(url,data){
+ data.set('csrfmiddlewaretoken',form.elements.csrfmiddlewaretoken.value);
+ const r=await fetch(url,{method:'POST',body:data});
+ if(!r.ok||r.redirected){alert('操作失败，请检查登录状态、格式和大小');throw Error('无法完成请求')}
+ return r.json()
+}
+async function format(s){const data=new FormData();data.set('body',s);return post('/format/',data)}
+by('source').onclick=()=>{visual.hidden=true;raw.hidden=false};
+by('rich').onclick=async()=>{
+ const initial=raw.value, lines=initial.split('\n'), {blocks}=await format(initial);
+ if(raw.value!==initial)return;
+ visual.replaceChildren();
+ if(!blocks.length)blocks.push([0,lines.length,'paragraph_open']);
+ const replacements=new Map();
+ function sync(){
+   let copy=lines.slice();
+   for(const [start,[end,value]] of [...replacements].sort((a,b)=>b[0]-a[0]))copy.splice(start,end-start,value);
+   raw.value=copy.join('\n');dirty=true
+ }
+ for(const [start,end,type] of blocks){
+   const text=lines.slice(start,end).join('\n');
+   const simple=['paragraph_open','heading_open','blockquote_open','ordered_list_open','bullet_list_open'].includes(type)
+       &&!/[\[\]*_`<>~\\]/.test(text)&&(!text.includes('\n')||type.includes('list'));
+   if(!simple){
+     const el=document.createElement('details'), title=document.createElement('summary'), area=document.createElement('textarea');
+     title.textContent='保留原始 Markdown · 展开编辑';area.value=text;area.rows=5;
+     area.oninput=()=>{replacements.set(start,[end,area.value]);sync()};
+     el.append(title,area);visual.append(el);continue
+   }
+   const parts=text.split('\n');
+   parts.forEach((s,i)=>{
+     const prefix=(s.match(/^(?:#{1,6} |> |\s*(?:[-+*]|\d+\.) )/)||[''])[0];
+     const tag=prefix.startsWith('#')?'h'+(prefix.length-1):prefix==='> '?'blockquote':'p';
+     const el=document.createElement(tag), inner=document.createElement('span');
+     if(tag==='p')el.append(prefix);
+     inner.contentEditable='plaintext-only';inner.textContent=s.slice(prefix.length);el.append(inner);
+     inner.oninput=()=>{parts[i]=prefix+inner.innerText;replacements.set(start,[end,parts.join('\n')]);sync()};
+     visual.append(el)
+   })
+ }
+ visual.hidden=false;raw.hidden=true
+};
+function hero(path){by('id_heroImage').value=path;dirty=true}
+document.querySelectorAll('[data-path]').forEach(el=>el.onclick=()=>hero(el.dataset.path));
+by('upload').onclick=async()=>{
+ const data=new FormData();data.set('file',by('png').files[0]);data.set('alt',by('alt').value);data.set('rights',by('rights').value);data.set('category',field('category'));
+ hero((await post('/upload/',data)).path)
+};
+by('show').onclick=async()=>{
+ const r=by('reader');r.replaceChildren();
+ function add(tag,text){const e=document.createElement(tag);e.textContent=text;r.append(e);return e}
+ add('span',by('id_category').selectedOptions[0].text).className='seal lg';add('h1',field('title'));
+ add('small','作者：nzw · 审核机构：常州天微AI实验室 · 内部预览');
+ const dossier=add('div','');dossier.className='dossier';
+ for(const [name,key] of [['刊发','pubDate'],['来源核对','verifiedDate'],['修订','updatedDate'],['涉及市场','markets'],['索引','tags']]){
+   if(field(key)){const span=document.createElement('span');span.textContent=name+' '+field(key);dossier.append(span)}
+ }
+ if(/^\/images\/[\w/-]+\.webp$/.test(field('heroImage')))add('img','').src=field('heroImage');
+ const box=add('div','');box.className='tldr';
+ const label=document.createElement('span');label.className='label';label.textContent='核心结论';
+ const summary=document.createElement('p');summary.textContent=field('tldr');box.append(label,summary);
+ const html=(await format(raw.value)).html;
+ const tpl=document.createElement('template');tpl.innerHTML=html;
+ tpl.content.querySelectorAll('img').forEach(img=>{if(!/^\/images\/[\w/-]+\.webp$/.test(img.getAttribute('src')))img.remove()});
+ tpl.content.querySelectorAll('a').forEach(a=>a.removeAttribute('href'));r.append(tpl.content);
+ for(const [key,title] of [['faqs','常见问题'],['sources','参考来源']]){
+   if(!field(key))continue;
+   const group=add('div','');group.className=key==='faqs'?'faq':'sources';
+   const heading=document.createElement('h2');heading.textContent=title;group.append(heading);
+   for(const line of field(key).split('\n').filter(Boolean)){
+     const [a,...b]=line.split('|');
+     if(key==='faqs'){
+       const detail=document.createElement('details'),question=document.createElement('summary'),answer=document.createElement('p');
+       question.textContent=a;answer.textContent=b.join('|');detail.append(question,answer);group.append(detail)
+     }else{const row=document.createElement('p');row.textContent=a+'　'+b.join('|');group.append(row)}
+   }
+ }
+ add('small','本文基于公开资料整理，不构成法律意见。文中信息以发布日为准，法规可能已更新。');
+ by('preview').showModal()
+}
+</script>{% endblock %}

@@ -30,7 +30,7 @@ WAGTAIL_SITE_NAME = "出海合规观察 · 内容运营中心"
 WAGTAILADMIN_BASE_URL = ("http://127.0.0.1:8186" if LOCAL else "https://" + ALLOWED_HOSTS[0])
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.getenv("CMS_MEDIA", BASE_DIR / "media"))
 MEDIA_URL = "/media/"
 INSTALLED_APPS = [
     "cms", "wagtail.contrib.forms", "wagtail.contrib.redirects",
@@ -67,7 +67,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 if LOCAL and not os.getenv("PGHOST"):
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3",
-                             "NAME": BASE_DIR / "local.sqlite3"}}
+                             "NAME": os.getenv("CMS_SQLITE", BASE_DIR / "local.sqlite3")}}
 else:
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql", "HOST": os.environ["PGHOST"],

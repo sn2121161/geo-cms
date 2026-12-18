@@ -1,10 +1,20 @@
 from django.urls import include, path
 from wagtail.admin import urls as admin_urls
 
-from . import views
+from . import editor, views
 
 urlpatterns = [
-    path("", views.home),
+    path("", editor.desk),
+    path("calendar/", editor.calendar),
+    path("topic/<int:pk>/", editor.follow_up),
+    path("new/", editor.edit),
+    path("article/<int:pk>/", editor.edit, name="edit"),
+    path("article/<int:pk>/decision/", editor.decision),
+    path("schedule/", editor.schedule),
+    path("batch/<int:pk>/", editor.update),
+    path("format/", editor.formatted),
+    path("upload/", editor.upload),
+    path("images/<str:name>", editor.image),
     path("login/", views.signin),
     path("verify/", views.verify),
     path("logout/", views.signout),

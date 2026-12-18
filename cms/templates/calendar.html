@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block main %}
+<style>.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.day{padding:9px;min-height:108px;border:1px solid #deded6;background:white;border-radius:5px}.other{background:#ecece6}.day a{display:block;padding:5px;margin:3px 0;overflow-wrap:anywhere;font-size:13px}.today{border:2px solid #ac3828}.month strong{text-align:center}.day [draggable=true]{cursor:grab}
+@media(max-width:720px){.month{display:block}.month strong,.day.empty{display:none}.day{min-height:0}}</style>
+<div class="bar"><h1>发布日历</h1><nav><a href="?month={{ prev }}">← 上月</a><b>{{ month }}</b><a href="?month={{ next }}">下月 →</a></nav></div>
+<p>北京时间 · 拖动预约到新日期，核对批次后确认改期。专题复核和正式预约分开显示。</p>
+<form class="tools"><input type="month" name="month" value="{{ month }}"><input name="topic" placeholder="专题名称" value="{{ request.GET.topic }}"><input name="market" placeholder="市场" value="{{ request.GET.market }}"><input name="status" placeholder="批次状态" value="{{ request.GET.status }}"><button>筛选</button></form>
+<section class="month">{% for label in "一二三四五六日" %}<strong>周{{ label }}</strong>{% endfor %}
+{% for day,items,topics in days %}<div class="day {% if not items and not topics %}empty{% endif %} {% if day.month != current.month %}other{% endif %} {% if day == today %}today{% endif %}" data-day="{{ day|date:'Y-m-d' }}">
+<small>{{ day|date:"m/d" }}</small>
+{% for t in topics %}<a class="pill warn" href="/?topic={{ t.name|urlencode }}">复核 · {{ t.name }}</a>{% endfor %}
+{% for b in items %}<a href="/#batch-{{ b.pk }}" class="pill" draggable="{% if b.state == '已预约' %}true{% else %}false{% endif %}" data-id="{{ b.pk }}" data-time="{{ b.due|date:'H:i' }}">#{{ b.pk }} · {{ b.due|date:"H:i" }} {{ b.state }}{% for i in b.items.all %}<br>{{ i.article.slug }} #{{ i.decision.revision_id }}{% endfor %}</a>{% endfor %}</div>{% endfor %}</section>
+<form method="post" id="move">{% csrf_token %}<input type="hidden" name="due"><input type="hidden" name="action" value="改期"></form>
+<script>
+let moving;
+for(const el of document.querySelectorAll('[draggable=true]'))el.ondragstart=e=>{moving=el;e.dataTransfer.setData('text/plain',el.dataset.id)};
+for(const day of document.querySelectorAll('[data-day]')){
+ day.ondragover=e=>e.preventDefault();
+ day.ondrop=e=>{e.preventDefault();if(!moving)return;
+ const f=document.getElementById('move'), value=day.dataset.day+'T'+moving.dataset.time;
+ if(confirm(moving.innerText+'\n确认改至 '+value.replace('T',' ')+' 并授权自动模拟合并？')){
+ f.action='/batch/'+moving.dataset.id+'/';f.elements.due.value=value;f.submit()}moving=null}
+}
+</script>{% endblock %}

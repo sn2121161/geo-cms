@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block main %}
+{% if error %}<section><h2>操作未完成</h2><p>{{ error }}</p><a href="/">返回工作台</a></section>{% else %}
+<div class="bar"><div><small>{% now "Y 年 m 月 d 日" %} · 北京时间</small><h1>内容工作台</h1></div><a class="btn primary" href="/new/">＋ 新建文章</a></div>
+<p class="muted">隔离演练 · 仅在本机记录版本、批次和回执，不会推送到公开仓库。</p>
+<div class="stats"><a href="/?state=待审">等待审核<b>{{ pending }}</b></a><a href="#releases">今日排期<b>{{ today }}</b></a><a href="#releases">需处理的批次<b>{{ failed }}</b></a></div>
+<section><div class="bar"><h2>文章与专题</h2><nav><a href="/">全部文章</a><a href="/?state=草稿">草稿</a><a href="/?state=待审">待审</a><a href="/?state=已批准">已批准</a><a href="/?state=已退回">已退回</a></nav></div>
+<nav>{% for t in topics %}<a class="pill" href="/?topic={{ t.name|urlencode }}">{{ t.name }}</a>{% endfor %}</nav>
+{% if user.is_superuser and topics %}<details><summary>专题复核日期</summary>{% for t in topics %}<form class="tools" method="post" action="/topic/{{ t.pk }}/">{% csrf_token %}{{ t.name }}<input name="date" type="date" value="{{ t.follow_up|date:"Y-m-d" }}"><button>更新复核日</button></form>{% endfor %}</details>{% endif %}
+<form method="post" action="/schedule/">{% csrf_token %}
+{% for a in articles %}<div class="row">
+{% if a.status == '已批准' and a.category in allowed %}<input aria-label="选择 {{ a.data.meta.title }}" type="checkbox" name="selected" value="{{ a.pk }}:{{ a.latest_revision_id }}">{% endif %}
+<div class="grow"><a href="/article/{{ a.pk }}/"><b>{{ a.data.meta.title }}</b></a><br><small>{{ a.data.meta.category }} · {{ a.data.meta.markets|join:"、" }} · 修订 #{{ a.latest_revision_id }}{% if a.simulated_live_id %} · 演练已发 #{{ a.simulated_live_id }}{% endif %}</small></div>
+<span class="pill {% if a.status == '待审' %}warn{% endif %}">{{ a.status }}</span><a href="/article/{{ a.pk }}/">打开 →</a></div>
+{% empty %}<p>此筛选下暂无文章</p>{% endfor %}
+{% if allowed %}<details open><summary>组合发布或单篇发布</summary>
+<p class="muted">勾选已批准版本。时间留空将创建待合并的模拟 PR，预约则授权到点自动模拟合并。</p>
+<div class="tools"><input type="datetime-local" aria-label="预约时间" name="due"><label><input required type="checkbox" name="confirm"> 确认所选版本与时间</label><button class="primary">创建演练批次</button></div></details>{% endif %}</form></section>
+<section id="releases"><h2>发布批次与回执　<a href="/calendar/">查看月历 →</a></h2><small>北京时间 · 超过预约时间 5 分钟未处理将暂停，须重新确认。</small>
+{% for b in batches %}<article id="batch-{{ b.pk }}"><div class="bar"><b>#{{ b.pk }}　{{ b.due|date:"Y-m-d H:i" }} · {% if b.scheduled %}预约{% else %}即时{% endif %}</b><span class="pill">{{ b.state }}</span></div>
+{% if b.error %}<strong>{{ b.error }}</strong>{% if b.retry_at %} · 下次重试 {{ b.retry_at|date:"m-d H:i" }}{% endif %}{% endif %}
+{% for i in b.items.all %}<details><summary>{{ i.manifest.file }} · 版本 #{{ i.decision.revision_id }}</summary><pre>{{ i.manifest.markdown }}</pre>{% for path in i.manifest.assets %}<code>{{ path }}</code>{% endfor %}</details>{% endfor %}
+<p class="muted">模拟 PR {{ b.head|truncatechars:12|default:"未创建" }}　合并 {{ b.merged|truncatechars:12|default:"未合并" }}　回执 {{ b.receipt|default:"未收到" }}</p>
+<form class="tools" method="post" action="/batch/{{ b.pk }}/">{% csrf_token %}
+{% if b.state == '已预约' %}<input type="datetime-local" aria-label="改期" name="due"><button name="action" value="改期" onclick="return confirm('确认按新时间自动模拟合并？')">确认改期</button>{% endif %}
+{% if b.state == '待合并' %}<input type="hidden" name="expected" value="{{ b.head }}"><button name="action" class="primary" value="确认合并">确认模拟合并</button>{% endif %}
+{% if b.state == '待回执' %}<input type="hidden" name="expected" value="{{ b.merged }}"><button name="action" value="模拟中断">模拟中断</button><button name="action" value="回执">模拟成功回执</button>{% endif %}
+{% if b.state == '部署失败' or b.state == '检查失败' or b.state == '待重新确认' %}<button name="action" value="重试">确认并重试</button>{% endif %}
+{% if not b.merged and b.state != '已取消' and b.state != '已失效' %}<button name="action" value="取消">取消</button>{% endif %}</form></article>
+{% empty %}<p>尚无发布批次</p>{% endfor %}</section>{% endif %}{% endblock %}

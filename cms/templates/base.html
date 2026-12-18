@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>内容运营中心 · 出海合规观察</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#182c42;font:15px/1.65 system-ui}a{color:#205579;text-decoration:none}a:hover{text-decoration:underline}
+header,.bar,.row,nav,.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header,.bar,.row{justify-content:space-between}
+header{padding:14px 5%;background:#132940;color:white}header a{color:white}header b,h1,h2,h3{font-family:"Songti SC",serif}header b{font-size:20px;letter-spacing:.05em}
+main{width:min(90%,1250px);margin:32px auto}h1,h2,h3,p{margin:0 0 12px}h1{font-size:32px}h2{font-size:21px}small,.muted{color:#617181;font-size:13px}
+button,.btn,input,textarea,select{font:inherit;color:inherit;border:1px solid #ced4d7;border-radius:5px;background:white;padding:8px 12px;max-width:100%}
+button,.btn{display:inline-block;cursor:pointer;font-size:14px;white-space:nowrap;color:#17324c}button:hover,.btn:hover{background:#edf3f6;text-decoration:none}
+.primary{background:#173752;color:white;border-color:#173752}.primary:hover{background:#245377}
+.danger,strong,.errorlist{color:#ac3828}label{display:block;font-weight:500;font-size:14px}input:not([type=checkbox]),textarea,select{width:100%;margin:4px 0 12px}
+textarea{resize:vertical}section,article,.stats>a{background:white;border:1px solid #deded6;border-radius:9px;padding:22px;min-width:0}section,article{margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}.stats b{display:block;font:32px/1.4 Georgia;color:#132940}
+.row{padding:14px 0;border-bottom:1px solid #ecece6}.row:last-child{border:0}.grow{flex:1;min-width:150px;overflow-wrap:anywhere}
+.pill{background:#e7f1ee;color:#245947;padding:3px 9px;font-size:13px;border-radius:4px}.warn{background:#fff0db;color:#89440e}
+details{margin:12px 0}summary{cursor:pointer}pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.tools{gap:8px}.tools input:not([type=checkbox]){width:auto;margin:0}.tools button{padding:6px 10px}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(270px,1fr);gap:18px;align-items:start}
+#id_title{font-size:22px;font-weight:bold}#id_body{font:16px/1.85 monospace}#visual{min-height:360px;padding:14px;border:1px solid #ced4d7;border-radius:5px}
+[contenteditable]{padding:4px;white-space:pre-wrap;overflow-wrap:anywhere}[contenteditable]:focus{outline:2px solid #aabfc9}
+#reader{background:#faf7f0;color:#16283f;max-width:760px;margin:auto;padding:5%;overflow-wrap:anywhere}
+#reader img,#visual img{max-width:100%}#reader h1{font-size:clamp(24px,4vw,38px)}#reader p{line-height:1.95}#reader aside,blockquote{border-left:3px solid #b93a2a;padding:12px;background:#f4eddf;margin:14px 0}
+dialog{width:min(92%,850px);border:0;padding:20px;background:#faf7f0}dialog::backdrop{background:#0d2236aa}
+table{border-collapse:collapse;display:block;overflow:auto}td,th{padding:6px;border:1px solid #d7d6ce}
+@media(max-width:760px){.grid{display:block}main{width:94%}section,article,.stats>a{padding:12px}.stats{gap:6px}.row{gap:9px}header nav{gap:10px}h1{font-size:26px}}
+</style></head><body>
+<header><nav><a href="/"><b>出海合规观察</b></a><a href="/">工作台</a><a href="/calendar/">发布日历</a>
+{% if user.is_superuser %}<a href="/audit/">审计</a><a href="/admin/">Wagtail</a>{% endif %}</nav>
+<form action="/logout/" method="post">{% csrf_token %}{{ user.username }}　<button>退出</button></form></header>
+<main>{% block main %}{% endblock %}</main></body></html>

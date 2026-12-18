@@ -16,9 +16,11 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from .models import Attempt, Device, Event, Grant
+from .models import Attempt, Device, Event
+from .contract import CATEGORIES
+from .publishing import categories
 
-CATEGORIES = {"cases": "案例分析", "guides": "法规解读", "checklists": "风险清单"}
+
 
 
 def eligible(user):
@@ -134,16 +136,8 @@ def signout(request):
 
 
 def scopes(user):
-    if user.is_superuser:
-        return CATEGORIES
-    if not user.groups.filter(name="审核员").exists():
-        return {}
-    grants = Grant.objects.filter(user=user).values_list("category", flat=True)
-    return {key: title for key, title in CATEGORIES.items() if key in grants}
-
-
-def home(request):
-    return render(request, "desk.html", {"sections": scopes(request.user)})
+    allowed = categories(user, True)
+    return {key: title for key, title in CATEGORIES.items() if key in allowed}
 
 
 @require_POST
