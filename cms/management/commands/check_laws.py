@@ -14,8 +14,8 @@ class Command(BaseCommand):
 
     def handle(self, watch, **options):
         while True:
-            close_old_connections()
             poll_sources()
             if not watch:
                 return
             time.sleep(60)
+            close_old_connections()
