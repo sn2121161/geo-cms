@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import Group, User
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from . import evidence
@@ -169,3 +169,32 @@ class LawTests(TestCase):
         self.assertGreater(law.next_check, timezone.now()+timedelta(days=6))
         self.assertEqual(law.checks.count(), before+1)
         self.assertIn("失败", law.checks.last().result)
+
+
+class QuotaConcurrencyTests(TransactionTestCase):
+    def test_three_writers(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections, transaction
+
+        # A shared in-memory SQLite test DB uses table locks without busy waits.
+        # Run this case on disk-backed SQLite or the CI PostgreSQL database.
+        db = connections["default"]
+        if db.vendor == "sqlite" and db.creation.is_in_memory_db(db.settings_dict["NAME"]):
+            self.skipTest("requires a file-backed SQLite database or PostgreSQL")
+        barrier = Barrier(3)
+
+        def write(i):
+            try:
+                barrier.wait(timeout=10)
+                with transaction.atomic():
+                    evidence.lock_quota()
+                    raw = bytes([65+i])*80
+                    evidence.store(raw, evidence.hashlib.sha256(raw).hexdigest())
+            finally:
+                connections.close_all()
+
+        with patch.object(evidence, "CAP", 160), ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(write, range(3)))
+        self.assertEqual(evidence.usage(), 160)
+        self.assertEqual(sum(len(x.payload) for x in Evidence.objects.filter(online=True)), 160)

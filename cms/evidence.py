@@ -113,7 +113,8 @@ def extract(raw, transcript=""):
 
 
 def lock_quota():
-    EvidenceQuota.objects.get_or_create(pk=1)
+    # Take a write lock before any read, including on a newly created SQLite database.
+    EvidenceQuota.objects.bulk_create([EvidenceQuota(pk=1)], ignore_conflicts=True)
     EvidenceQuota.objects.filter(pk=1).update(serial=F("serial")+1)
 
 
