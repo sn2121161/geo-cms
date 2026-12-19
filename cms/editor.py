@@ -9,6 +9,7 @@ from django import forms
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -16,7 +17,7 @@ from django.views.decorators.http import require_POST
 from PIL import Image
 
 from .contract import CATEGORIES, MD, SLUG, preview, sha
-from .models import LawVersion, Article, Asset, Decision, Release, Topic
+from .models import Item, LawVersion, Article, Asset, Decision, Release, Topic
 from .publishing import advance, authorize, categories, decide, plan
 
 
@@ -28,7 +29,7 @@ class Editor(forms.Form):
     pubDate = forms.DateField(label="刊发日期", initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"}))
     updatedDate = forms.DateField(label="修订日期", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     verifiedDate = forms.DateField(label="来源核对日", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    markets = forms.CharField(label="市场（逗号分隔）", required=False)
+    markets = forms.CharField(label="市场（逗号分隔，首页筛选支持欧盟、东南亚、中东、拉美）", required=False)
     tags = forms.CharField(label="标签（逗号分隔）", required=False)
     topics = forms.CharField(label="专题（逗号分隔）", required=False)
     description = forms.CharField(label="摘要", required=False)
@@ -111,7 +112,9 @@ def accessible(user):
 
 
 def desk(request):
-    articles = accessible(request.user).order_by("-latest_revision_id")
+    assigned = Item.objects.filter(decision__revision_id=OuterRef("latest_revision_id")).exclude(
+        batch__state__in=["已取消", "已失效"])
+    articles = accessible(request.user).annotate(in_batch=Exists(assigned)).order_by("-latest_revision_id")
     topic = request.GET.get("topic")
     state = request.GET.get("state")
     if topic:

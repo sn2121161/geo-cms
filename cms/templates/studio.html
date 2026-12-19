@@ -8,7 +8,7 @@
 {% if user.is_superuser and topics %}<details><summary>专题复核日期</summary>{% for t in topics %}<form class="tools" method="post" action="/topic/{{ t.pk }}/">{% csrf_token %}{{ t.name }}<input name="date" type="date" value="{{ t.follow_up|date:"Y-m-d" }}"><button>更新复核日</button></form>{% endfor %}</details>{% endif %}
 <form method="post" action="/schedule/">{% csrf_token %}
 {% for a in articles %}<div class="row">
-{% if a.status == '已批准' and a.category in allowed %}<input aria-label="选择 {{ a.data.meta.title }}" type="checkbox" name="selected" value="{{ a.pk }}:{{ a.latest_revision_id }}">{% endif %}
+{% if a.status == '已批准' and a.category in allowed %}{% if a.in_batch %}<small>已加入批次</small>{% else %}<input aria-label="选择 {{ a.data.meta.title }}" type="checkbox" name="selected" value="{{ a.pk }}:{{ a.latest_revision_id }}">{% endif %}{% endif %}
 <div class="grow"><a href="/article/{{ a.pk }}/"><b>{{ a.data.meta.title }}</b></a><br><small>{{ a.data.meta.category }} · {{ a.data.meta.markets|join:"、" }} · 修订 #{{ a.latest_revision_id }}{% if a.simulated_live_id %} · 演练已发 #{{ a.simulated_live_id }}{% endif %}</small></div>
 <span class="pill {% if a.status == '待审' %}warn{% endif %}">{{ a.status }}</span><a href="/article/{{ a.pk }}/">打开 →</a></div>
 {% empty %}<p>此筛选下暂无文章</p>{% endfor %}

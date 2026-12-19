@@ -42,7 +42,7 @@ class Command(BaseCommand):
         folder.mkdir(parents=True)
         for i in range(4):
             _, data = sample(i)
-            data["meta"].update(markets=["欧盟"], draft=i == 3,
+            data["meta"].update(draft=i == 3,
                                 reviewStatus="pending" if i == 3 else "reviewed")
             (folder / f"demo-{i+1}.md").write_text(render(data))
         (ROOT / ".synthetic").touch()

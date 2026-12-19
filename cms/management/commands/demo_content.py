@@ -16,7 +16,7 @@ def sample(number):
         "meta": {"title": "演示稿 · " + label, "description": "合成样例，仅用于验证编辑和审核操作。",
                  "tldr": "逐项确认编号、版本和记录位置，留下核查依据。",
                  "category": CATEGORIES[category], "pubDate": str(timezone.localdate()),
-                 "productType": "园林设备", "markets": ["示例市场"], "tags": ["合成演示"],
+                 "productType": "园林设备", "markets": ["欧盟"], "tags": ["合成演示"],
                  "sources": [{"name": "示例资料", "url": "https://example.org/sample"}],
                  "faqs": [{"q": "可以对外发布吗？", "a": "此为合成演练。"},
                           {"q": "如何复核？", "a": "对照样例记录。"}]},
